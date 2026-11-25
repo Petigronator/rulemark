@@ -1,0 +1,59 @@
+from pathlib import Path
+
+from riskbro.config import Settings
+
+ENV_NAMES = [
+    "APP_DISPLAY_NAME", "ALPACA_API_KEY", "ALPACA_API_SECRET", "FINNHUB_API_KEY",
+    "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "APP_ACCESS_TOKEN", "DATABASE_URL",
+]
+
+
+def clean(monkeypatch):
+    """Remove real env vars so tests never depend on the developer's machine."""
+    for name in ENV_NAMES:
+        monkeypatch.delenv(name, raising=False)
+
+
+def test_defaults(monkeypatch):
+    clean(monkeypatch)
+    s = Settings(_env_file=None)
+    assert s.app_display_name == "Rulemark"
+    assert s.database_url == "sqlite:///data/riskbro.sqlite"
+    assert s.alpaca_api_key is None
+    assert s.telegram_chat_id is None
+
+
+def test_display_name_comes_from_env(monkeypatch):
+    clean(monkeypatch)
+    monkeypatch.setenv("APP_DISPLAY_NAME", "SomethingElse")
+    assert Settings(_env_file=None).app_display_name == "SomethingElse"
+
+
+def test_secrets_are_hidden_in_repr(monkeypatch):
+    clean(monkeypatch)
+    monkeypatch.setenv("ALPACA_API_KEY", "super-secret-value")
+    s = Settings(_env_file=None)
+    assert s.alpaca_api_key.get_secret_value() == "super-secret-value"
+    assert "super-secret-value" not in repr(s)
+    assert "super-secret-value" not in str(s)
+
+
+def test_env_example_placeholders_mean_defaults(monkeypatch):
+    """Copying .env.example to .env unchanged must not break the defaults."""
+    clean(monkeypatch)
+    example = Path(__file__).parent.parent / ".env.example"
+    s = Settings(_env_file=example)
+    assert s.app_display_name == "Rulemark"
+    assert s.database_url == "sqlite:///data/riskbro.sqlite"
+    assert s.alpaca_api_key is None
+
+
+def test_env_example_has_every_section7_variable_and_no_values():
+    example = Path(__file__).parent.parent / ".env.example"
+    values = {}
+    for line in example.read_text(encoding="utf-8").splitlines():
+        if "=" in line and not line.lstrip().startswith("#"):
+            name, _, value = line.partition("=")
+            values[name.strip()] = value.strip()
+    assert set(values) == set(ENV_NAMES)
+    assert all(v == "" for v in values.values())

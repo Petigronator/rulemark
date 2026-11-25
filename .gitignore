@@ -1,0 +1,13 @@
+# Secrets: never committed. .env.example (placeholders only) is the exception.
+.env
+.env.*
+!.env.example
+
+# Environment, caches, local data
+.venv/
+data/
+__pycache__/
+*.pyc
+*.sqlite
+.pytest_cache/
+.ruff_cache/

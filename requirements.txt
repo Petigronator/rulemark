@@ -1,0 +1,18 @@
+# Direct dependencies, pinned to the versions in requirements.lock.txt (full pip freeze).
+fastapi==0.165.0
+uvicorn==0.54.0
+websockets==17.4
+httpx==0.28.1
+numpy==2.5.5
+pandas==3.1.1
+SQLAlchemy==2.1.9
+python-telegram-bot==22.8
+pydantic-settings==2.16.3
+python-dotenv==1.2.4
+tzdata==2026.6
+yfinance==1.8.0
+
+# Development
+pytest==9.2.0
+pytest-asyncio==1.5.0
+ruff==0.17.6
