@@ -5,13 +5,14 @@ from rulemark.config import Settings
 ENV_NAMES = [
     "APP_DISPLAY_NAME", "ALPACA_API_KEY", "ALPACA_API_SECRET", "FINNHUB_API_KEY",
     "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "APP_ACCESS_TOKEN", "DATABASE_URL",
-    "APP_HOST", "APP_PORT", "DEMO_SEED", "DEMO_SPEED",
 ]
+# Optional tuning knobs: deliberately not in .env.example (no secrets, defaults are fine).
+OPTIONAL_ENV_NAMES = ["APP_HOST", "APP_PORT", "DEMO_SEED", "DEMO_SPEED"]
 
 
 def clean(monkeypatch):
     """Remove real env vars so tests never depend on the developer's machine."""
-    for name in ENV_NAMES:
+    for name in ENV_NAMES + OPTIONAL_ENV_NAMES:
         monkeypatch.delenv(name, raising=False)
 
 
