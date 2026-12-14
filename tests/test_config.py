@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from riskbro.config import Settings
+from rulemark.config import Settings
 
 ENV_NAMES = [
     "APP_DISPLAY_NAME", "ALPACA_API_KEY", "ALPACA_API_SECRET", "FINNHUB_API_KEY",
@@ -18,7 +18,7 @@ def test_defaults(monkeypatch):
     clean(monkeypatch)
     s = Settings(_env_file=None)
     assert s.app_display_name == "Rulemark"
-    assert s.database_url == "sqlite:///data/riskbro.sqlite"
+    assert s.database_url == "sqlite:///data/rulemark.sqlite"
     assert s.alpaca_api_key is None
     assert s.telegram_chat_id is None
 
@@ -44,7 +44,7 @@ def test_env_example_placeholders_mean_defaults(monkeypatch):
     example = Path(__file__).parent.parent / ".env.example"
     s = Settings(_env_file=example)
     assert s.app_display_name == "Rulemark"
-    assert s.database_url == "sqlite:///data/riskbro.sqlite"
+    assert s.database_url == "sqlite:///data/rulemark.sqlite"
     assert s.alpaca_api_key is None
 
 

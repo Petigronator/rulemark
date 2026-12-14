@@ -10,8 +10,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from riskbro import metrics
-from riskbro.metrics import InsufficientData
+from rulemark import metrics
+from rulemark.metrics import InsufficientData
 
 # ---------- regression: the prototype bug ----------
 

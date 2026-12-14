@@ -9,9 +9,9 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 
-from riskbro.bars import MinuteBarBuilder
-from riskbro.metrics import IntradayDrawdown
-from riskbro.providers.base import Bar, Tick
+from rulemark.bars import MinuteBarBuilder
+from rulemark.metrics import IntradayDrawdown
+from rulemark.providers.base import Bar, Tick
 
 NY = ZoneInfo("America/New_York")  # the trading day is a New York day
 

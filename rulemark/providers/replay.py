@@ -18,8 +18,8 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 
-from riskbro.bars import build_minute_bars
-from riskbro.providers.base import Bar, Tick
+from rulemark.bars import build_minute_bars
+from rulemark.providers.base import Bar, Tick
 
 NY = ZoneInfo("America/New_York")
 SESSION_OPEN = time(9, 30)

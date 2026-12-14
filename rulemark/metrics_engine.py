@@ -9,9 +9,9 @@ from dataclasses import dataclass, field
 
 import pandas as pd
 
-from riskbro import metrics
-from riskbro.market_state import MarketState
-from riskbro.metrics import InsufficientData
+from rulemark import metrics
+from rulemark.market_state import MarketState
+from rulemark.metrics import InsufficientData
 
 
 @dataclass(frozen=True)

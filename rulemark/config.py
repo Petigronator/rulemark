@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     telegram_chat_id: str | None = None
     app_access_token: SecretStr | None = None
 
-    database_url: str = "sqlite:///data/riskbro.sqlite"
+    database_url: str = "sqlite:///data/rulemark.sqlite"
 
 
 @lru_cache

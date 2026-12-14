@@ -9,8 +9,8 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from riskbro.providers.base import Bar, MarketDataProvider, Tick
-from riskbro.providers.replay import (
+from rulemark.providers.base import Bar, MarketDataProvider, Tick
+from rulemark.providers.replay import (
     ReplayProvider,
     generate_daily_bars,
     generate_ticks,

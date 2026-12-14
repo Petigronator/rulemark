@@ -13,12 +13,12 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from riskbro import metrics
-from riskbro.bars import MinuteBarBuilder, build_minute_bars
-from riskbro.market_state import MarketState
-from riskbro.metrics_engine import MetricsEngine
-from riskbro.providers.base import Bar, Tick
-from riskbro.providers.replay import ReplayProvider
+from rulemark import metrics
+from rulemark.bars import MinuteBarBuilder, build_minute_bars
+from rulemark.market_state import MarketState
+from rulemark.metrics_engine import MetricsEngine
+from rulemark.providers.base import Bar, Tick
+from rulemark.providers.replay import ReplayProvider
 
 NY = ZoneInfo("America/New_York")
 DAY = date(2026, 11, 20)

@@ -6,7 +6,7 @@ move on every trade instead of waiting for the vendor's minute bar.
 from collections.abc import Iterable
 from datetime import datetime
 
-from riskbro.providers.base import Bar, Tick
+from rulemark.providers.base import Bar, Tick
 
 
 def _minute(ts: datetime) -> datetime:
