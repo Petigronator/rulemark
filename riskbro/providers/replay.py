@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 
+from riskbro.bars import build_minute_bars
 from riskbro.providers.base import Bar, Tick
 
 NY = ZoneInfo("America/New_York")
@@ -145,7 +146,11 @@ class ReplayProvider:
         ]
 
     async def get_intraday_bars(self, symbol: str, day: date) -> list[Bar]:
-        return []
+        ticks = [
+            t for t in self._ticks
+            if t.symbol == symbol and t.ts.astimezone(NY).date() == day
+        ]
+        return build_minute_bars(ticks)
 
     async def set_symbols(self, symbols: set[str]) -> None:
         if len(symbols) > self.max_stream_symbols:
