@@ -36,7 +36,8 @@ mistake out for good (see [Testing](#testing)).
 | Live data from Alpaca (free IEX feed), with Finnhub and Yahoo as fallbacks | Next |
 | Insight engine: a fixed catalogue of factual insights, each showing its formula and inputs | Planned |
 | Browser demo on simulated data: live watchlist, live candlestick chart, metrics with "how is this calculated?", Hebrew (RTL) and English; PWA manifest and icons included (installing it in a browser is not yet verified) | Done (demo) |
-| Desktop app wrapper and phone install | Planned |
+| Windows desktop app (download, unzip, double-click; demo data only) | Done (see [Download](#download-the-windows-demo)) |
+| Phone install | Planned |
 | The user's own rules and alerts to Telegram, with a "why I set this rule" note | Planned |
 | Multi-user SaaS: per-user watchlists, rules and alerts | Planned |
 
@@ -50,6 +51,7 @@ mistake out for good (see [Testing](#testing)).
 | Demo market | `rulemark/demo.py` | Fictional companies and index, seeded and endless: every simulated day continues where the last one ended |
 | Server | `rulemark/app.py`, `rulemark/hub.py`, `rulemark/explain.py` | FastAPI: REST for the first picture, one websocket for live updates (coalesced to at most 20 per symbol per second), and the numbers behind every metric. One `get_current_user()` is the single sign-in swap point for the later SaaS |
 | Front end | `rulemark/static/` | Plain HTML, CSS and JavaScript, no build step. English and Hebrew strings live in one `i18n.json` |
+| Desktop | `rulemark/desktop.py`, `packaging/`, `scripts/` | The same server in a native window (pywebview). Free port, clean shutdown, one instance at a time; locked to the simulated market |
 | Config | `rulemark/config.py` | Settings from environment variables via pydantic-settings; secrets stay in a git-ignored `.env` |
 
 Planned on top: SQLite moving to Postgres through SQLAlchemy, and every table keyed by
@@ -96,6 +98,50 @@ app. One simulated trading day takes about 6.5 minutes of real time (60x speed);
 one after another, with occasional sharp drops so the metrics have something to show. Change
 `DEMO_SPEED`, `DEMO_SEED`, `APP_HOST` or `APP_PORT` in the environment or `.env` to adjust.
 By default the server only listens on `127.0.0.1`, so it is reachable from your own PC only.
+
+## Download the Windows demo
+
+A ready-to-run Windows build of the demo. No Python and no installer; it only shows the
+**simulated** market (fictional tickers, invented prices), never real data.
+
+1. Download `Rulemark-0.1.0-win-x64.zip` from the [Releases](../../releases) page.
+2. Right-click the zip, choose **Extract All**, and open the extracted folder. Do not run it from inside the zip.
+3. Double-click **`Rulemark.exe`**. A window opens in a few seconds.
+4. **Windows SmartScreen warning ("Windows protected your PC"):** the app is not
+   code-signed (certificates cost money; this is a free open-source demo), so Windows warns
+   about every new unsigned program. Click **More info**, then **Run anyway**. You can check
+   that your download is the published one first: `Get-FileHash .\Rulemark-0.1.0-win-x64.zip`
+   in PowerShell must match the line in `SHA256SUMS.txt` on the release page.
+5. To remove it: delete the folder, and `%LOCALAPPDATA%\Rulemark` (log file and window cache).
+
+Needs Windows 10 or 11 (64-bit) and the Microsoft Edge WebView2 Runtime, which is already
+part of Windows 11 and most Windows 10 PCs. If it is missing, Rulemark says so and links to
+Microsoft's free download. Only one Rulemark can be open at a time. It uses a free local
+port on `127.0.0.1` only; the app itself needs no internet connection. The zip contains
+`THIRD_PARTY_LICENSES.txt` with the licence of every bundled open-source package.
+Not supported in this version: macOS, Linux, Windows on ARM.
+
+### Build it yourself
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements-build.txt   # app + pywebview + PyInstaller
+powershell -ExecutionPolicy Bypass -File scripts\build_desktop.ps1
+```
+
+`-ExecutionPolicy Bypass` applies to that one command only; it is needed because Windows
+blocks unsigned `.ps1` files by default. The script stops at the first failing step:
+
+1. pytest and ruff
+2. PyInstaller (`packaging/rulemark.spec`, a folder build, no UPX, version info embedded)
+3. `THIRD_PARTY_LICENSES.txt`, generated from the packages actually in the bundle
+4. **leak check** (`scripts/check_bundle.py`): fails the build unless every file in the
+   bundle is on an explicit allowlist, and also on any `.env`, secret-looking value, real
+   data file or test fixture. This keeps secrets and licensed market data out of public builds.
+5. `release/Rulemark-<version>-win-x64.zip` and `release/SHA256SUMS.txt`
+
+Run the desktop window from source with `python -m rulemark.desktop`. The icon is a
+placeholder "R" drawn by `packaging/make_icon.py`; replace `packaging/rulemark.ico` with your own to rebrand.
 
 ## Getting started
 
