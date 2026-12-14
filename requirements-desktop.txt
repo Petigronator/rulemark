@@ -1,0 +1,3 @@
+# Desktop window (Windows only; the Ubuntu CI does not install this file).
+# Pulls in pythonnet, clr_loader, proxy_tools, bottle.
+pywebview==6.2.1

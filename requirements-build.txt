@@ -1,0 +1,5 @@
+# Build tool for Rulemark.exe (not needed to run the app).
+# Pulls in pyinstaller-hooks-contrib, altgraph, pefile, pywin32-ctypes, setuptools.
+-r requirements.txt
+-r requirements-desktop.txt
+pyinstaller==6.22.3

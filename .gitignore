@@ -11,3 +11,8 @@ __pycache__/
 *.sqlite
 .pytest_cache/
 .ruff_cache/
+
+# Desktop build output (outside OneDrive, never committed)
+build/
+dist/
+release/
