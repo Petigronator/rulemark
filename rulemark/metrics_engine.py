@@ -28,6 +28,20 @@ class Metrics:
     atr_pct: float | None = None
 
 
+def live_series(state: MarketState):
+    """Dates, highs, lows and closes with today's provisional bar appended.
+
+    One place builds this series, so the numbers on screen and the numbers in the
+    "how is this calculated?" panel can never come from different data.
+    """
+    live = state.last_price is not None
+    dates = state.dates + ([state.session_date] if live else [])
+    closes = list(state.closes) + ([state.last_price] if live else [])
+    highs = list(state.highs) + ([state.today_high] if live else [])
+    lows = list(state.lows) + ([state.today_low] if live else [])
+    return dates, highs, lows, closes
+
+
 def _or_none(fn, *args, **kwargs):
     try:
         return fn(*args, **kwargs)
@@ -42,9 +56,7 @@ class MetricsEngine:
     def compute(self, state: MarketState, market: MarketState | None = None) -> Metrics:
         """Metrics for `state` right now. `market` (SPY) is needed for beta."""
         live = state.last_price is not None
-        closes = list(state.closes) + ([state.last_price] if live else [])
-        highs = list(state.highs) + ([state.today_high] if live else [])
-        lows = list(state.lows) + ([state.today_low] if live else [])
+        _, highs, lows, closes = live_series(state)
 
         vols = {w: _or_none(metrics.annualized_volatility, closes, w) for w in self.windows}
         atr = _or_none(metrics.atr, highs, lows, closes)
@@ -69,8 +81,5 @@ class MetricsEngine:
 
 def _series(state: MarketState) -> pd.Series:
     """Date-indexed closes, with today's provisional close as the last point."""
-    dates, closes = state.dates, list(state.closes)
-    if state.last_price is not None:
-        dates.append(state.session_date)
-        closes.append(state.last_price)
+    dates, _, _, closes = live_series(state)
     return pd.Series(closes, index=dates, dtype=float)

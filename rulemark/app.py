@@ -1,0 +1,145 @@
+"""The web app: REST + websocket + the static front end (plan 8, step 8, minimal).
+
+Run it with `python -m rulemark`. Storage, alerts, Telegram, insights and live
+providers come in later steps; today the data source is the simulated demo market.
+"""
+import asyncio
+import contextlib
+import json
+import logging
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+from typing import Annotated
+from urllib.parse import urlparse
+
+from fastapi import Depends, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi.staticfiles import StaticFiles
+from starlette.requests import HTTPConnection
+
+from rulemark.config import Settings, get_settings
+from rulemark.demo import DEMO_INDEX, DEMO_NAMES, DemoProvider
+from rulemark.hub import Hub
+from rulemark.providers.base import MarketDataProvider
+
+STATIC_DIR = Path(__file__).parent / "static"
+log = logging.getLogger("rulemark.app")
+
+
+@dataclass(frozen=True)
+class User:
+    id: str
+    name: str
+
+
+def get_current_user(conn: HTTPConnection) -> User:
+    """The one place that decides who is calling (plan 3c).
+
+    Today there is a single local user. Real sign-in for the SaaS version replaces
+    only this function; every route already depends on it.
+    """
+    return User(id="local", name="Local user")
+
+
+CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def _origin_allowed(ws: WebSocket) -> bool:
+    """Block other websites from opening our websocket (cross-site hijacking).
+
+    Browsers always send Origin on a websocket handshake. A page on another site
+    would carry its own origin, so only an Origin equal to the Host we were reached
+    on (or no Origin, i.e. a non-browser client such as a script) is accepted.
+    """
+    origin = ws.headers.get("origin")
+    if origin is None:
+        return True
+    return urlparse(origin).netloc == ws.headers.get("host")
+
+
+def create_app(
+    settings: Settings | None = None,
+    provider: MarketDataProvider | None = None,
+    *,
+    names: dict[str, str] | None = None,
+    index: str = DEMO_INDEX,
+    demo: bool | None = None,
+    flush_interval: float = 0.05,
+) -> FastAPI:
+    settings = settings or get_settings()
+    is_demo = provider is None if demo is None else demo
+    if provider is None:
+        provider = DemoProvider(
+            seed=settings.demo_seed, speed=settings.demo_speed, warmup_minutes=45
+        )
+    hub = Hub(
+        provider, names or DEMO_NAMES, index, demo=is_demo,
+        flush_interval=flush_interval,
+        speed=getattr(provider, "speed", None),
+    )
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        await hub.load(getattr(provider, "start_day", date.today()))
+        hub.start()
+        try:
+            yield
+        finally:
+            await hub.stop()
+
+    app = FastAPI(title=settings.app_display_name, lifespan=lifespan)
+    app.state.hub = hub
+
+    def feed_or_404(symbol: str):
+        feed = hub.feeds.get(symbol.upper())
+        if feed is None:
+            raise HTTPException(status_code=404, detail="unknown symbol")
+        return feed
+
+    @app.get("/api/symbols")
+    async def list_symbols(user: CurrentUser):
+        return {**hub.status(), "name": settings.app_display_name, "symbols": hub.rows()}
+
+    @app.get("/api/symbols/{symbol}/history")
+    async def history(symbol: str, user: CurrentUser):
+        return hub.history(feed_or_404(symbol))
+
+    @app.get("/api/symbols/{symbol}/explain")
+    async def explain_metrics(symbol: str, user: CurrentUser):
+        return hub.explain(feed_or_404(symbol))
+
+    @app.websocket("/ws")
+    async def ws_endpoint(ws: WebSocket, user: CurrentUser):
+        if not _origin_allowed(ws):
+            await ws.close(code=1008)  # policy violation
+            return
+        await ws.accept()
+        queue = hub.subscribe()
+        await ws.send_text(json.dumps(
+            {"type": "snapshot", **hub.status(), "symbols": hub.rows()}
+        ))
+
+        async def sender() -> None:
+            try:
+                while (text := await queue.get()) is not None:
+                    await ws.send_text(text)
+                await ws.close(code=1001)  # server is shutting down
+            except (RuntimeError, WebSocketDisconnect):
+                pass  # the browser went away mid-send; the receive loop below cleans up
+
+        send_task = asyncio.create_task(sender())
+        try:
+            while True:  # we expect no messages; reading is how a closed socket is noticed
+                await ws.receive_text()
+        except (WebSocketDisconnect, RuntimeError):
+            pass
+        finally:
+            send_task.cancel()
+            hub.unsubscribe(queue)
+            with contextlib.suppress(RuntimeError, WebSocketDisconnect):
+                await ws.close()
+
+    # Mounted last so it never shadows the API routes above.
+    app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
+    return app

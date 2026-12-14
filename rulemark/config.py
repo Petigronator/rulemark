@@ -23,6 +23,16 @@ class Settings(BaseSettings):
     telegram_chat_id: str | None = None
     app_access_token: SecretStr | None = None
 
+    # Web server. 127.0.0.1 = reachable from this PC only. Binding to 0.0.0.0 (LAN)
+    # is a deliberate, later choice and needs APP_ACCESS_TOKEN (plan 3d).
+    app_host: str = "127.0.0.1"
+    app_port: int = 8000
+
+    # Demo mode: seeded fictional market, played at DEMO_SPEED simulated seconds
+    # per real second (60 = one market minute per second).
+    demo_seed: int = 7
+    demo_speed: float = 60.0
+
     database_url: str = "sqlite:///data/rulemark.sqlite"
 
 

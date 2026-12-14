@@ -5,6 +5,7 @@ from rulemark.config import Settings
 ENV_NAMES = [
     "APP_DISPLAY_NAME", "ALPACA_API_KEY", "ALPACA_API_SECRET", "FINNHUB_API_KEY",
     "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "APP_ACCESS_TOKEN", "DATABASE_URL",
+    "APP_HOST", "APP_PORT", "DEMO_SEED", "DEMO_SPEED",
 ]
 
 
@@ -57,3 +58,10 @@ def test_env_example_has_every_section7_variable_and_no_values():
             values[name.strip()] = value.strip()
     assert set(values) == set(ENV_NAMES)
     assert all(v == "" for v in values.values())
+
+
+def test_server_binds_to_this_pc_only_by_default(monkeypatch):
+    clean(monkeypatch)
+    s = Settings(_env_file=None)
+    assert (s.app_host, s.app_port) == ("127.0.0.1", 8000)
+    assert s.demo_speed > 0
