@@ -7,7 +7,7 @@ from rulemark.config import get_settings
 
 def main() -> None:
     settings = get_settings()
-    print(f"Rulemark demo: http://{settings.app_host}:{settings.app_port}  (Ctrl+C to stop)")
+    print(f"Rulemark demo: http://{settings.app_host}:{settings.app_port}  (Ctrl+C to stop)", flush=True)
     uvicorn.run(create_app(settings), host=settings.app_host, port=settings.app_port,
                 log_level="info")
 
