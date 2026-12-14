@@ -4,7 +4,7 @@ from rulemark.config import Settings
 
 ENV_NAMES = [
     "APP_DISPLAY_NAME", "ALPACA_API_KEY", "ALPACA_API_SECRET", "FINNHUB_API_KEY",
-    "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "APP_ACCESS_TOKEN", "DATABASE_URL",
+    "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "APP_ACCESS_TOKEN", "DATABASE_URL", "SEC_USER_AGENT",
 ]
 # Optional tuning knobs: deliberately not in .env.example (no secrets, defaults are fine).
 OPTIONAL_ENV_NAMES = ["APP_HOST", "APP_PORT", "DEMO_SEED", "DEMO_SPEED"]
@@ -66,3 +66,13 @@ def test_server_binds_to_this_pc_only_by_default(monkeypatch):
     s = Settings(_env_file=None)
     assert (s.app_host, s.app_port) == ("127.0.0.1", 8000)
     assert s.demo_speed > 0
+
+
+def test_sec_user_agent_is_optional_and_hidden(monkeypatch):
+    """Your name and email go only to the SEC: never in a repr, log or traceback."""
+    clean(monkeypatch)
+    assert Settings(_env_file=None).sec_user_agent is None
+    monkeypatch.setenv("SEC_USER_AGENT", "Jane Doe jane@example.invalid")
+    s = Settings(_env_file=None)
+    assert s.sec_user_agent.get_secret_value() == "Jane Doe jane@example.invalid"
+    assert "jane@example.invalid" not in repr(s) and "jane@example.invalid" not in str(s)

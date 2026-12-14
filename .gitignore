@@ -17,3 +17,9 @@ build/
 dist/
 release/
 packaging/rulemark-preview.png
+
+# Reference data (public symbol lists): cached locally, never committed or bundled
+refdata/
+nasdaqlisted*
+otherlisted*
+company_tickers*

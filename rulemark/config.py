@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     telegram_bot_token: SecretStr | None = None
     telegram_chat_id: str | None = None
     app_access_token: SecretStr | None = None
+    # Your name and email, sent only to the SEC when it is asked for company_tickers.json
+    # (the SEC requires a contact in the User-Agent). Personal data: kept like a secret.
+    sec_user_agent: SecretStr | None = None
 
     # Web server. 127.0.0.1 = reachable from this PC only. Binding to 0.0.0.0 (LAN)
     # is a deliberate, later choice and needs APP_ACCESS_TOKEN (plan 3d).
