@@ -145,7 +145,7 @@ def create_app(
         except RefDataUnavailable:
             raise HTTPException(status_code=503, detail="reference lists not available yet") from None
         try:
-            return build_card(index, symbol, notes)
+            return await asyncio.to_thread(build_card, index, symbol, notes)  # scans ~16,000 names
         except ValueError:
             raise HTTPException(status_code=422, detail="not a ticker symbol") from None
 

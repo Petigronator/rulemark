@@ -2,15 +2,15 @@
 import re
 
 _WORD = re.compile(r"[A-Za-z0-9]+")
-# Words that say nothing about WHICH company it is: legal forms and share-class wording.
-# Removing them lets "Berkshire Hathaway Inc. Common Stock" and "... New Common Stock"
-# compare equal, without any outside list of companies.
-_DROP = {
-    "inc", "incorporated", "corp", "corporation", "co", "company", "ltd", "limited", "plc",
-    "llc", "lp", "the", "new", "class", "a", "b", "c", "d", "common", "stock", "shares",
-    "share", "ordinary", "capital", "series", "voting", "non", "nonvoting", "adr", "ads",
-    "american", "depositary", "each", "representing", "one", "of",
-}
+# Where the company's name ends and the description of the security starts, e.g.
+# "Berkshire Hathaway Inc.| New Common Stock". Only this tail is cut off. Words inside the
+# name are kept: dropping "American" or "Capital" anywhere made unrelated companies equal.
+_DESCRIPTION = re.compile(
+    r"\s(?:\(New\)\s+|New\s+)?(?:"
+    r"Class\s+[A-Z0-9]{1,2}\b|Series\s+[A-Z0-9]{1,2}\b|Common\s+(?:Stock|Shares?|Units?)\b|"
+    r"Ordinary\s+Shares?\b|Capital\s+Stock\b|(?:American\s+)?Depositary\s+(?:Shares?|Receipts?)\b|"
+    r"Preferred\s+(?:Stock|Shares?)\b|(?:Redeemable\s+)?(?:Warrants?|Rights?|Units?)\b|"
+    r"(?:Non-?)?Voting\b|Subordinate\b|AD[RS]s?\b)", re.IGNORECASE)
 # Capitalised words that are not tickers even though they are all capitals.
 _CAPS_STOP = {"ETF", "ETN", "USD", "USA", "THE", "FUND", "LLC", "INC", "CORP", "LTD", "NAV"}
 
@@ -20,8 +20,10 @@ def name_words(name: str) -> list[str]:
 
 
 def core_name(name: str) -> str:
-    """The company name without legal-form and share-class words ('' if nothing is left)."""
-    return " ".join(w.lower() for w in name_words(name) if w.lower() not in _DROP)
+    """The company name without the description of the security, in lower case."""
+    name = name.split(" - ")[0]
+    m = _DESCRIPTION.search(name)
+    return " ".join(w.lower() for w in name_words(name[:m.start()] if m else name) if w.lower() != "the")
 
 
 def first_word(name: str) -> str | None:

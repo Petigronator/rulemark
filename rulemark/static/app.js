@@ -323,7 +323,7 @@ function el(tag, text, cls) {
 const ltr = (text) => { const b = document.createElement("bdi"); b.dir = "ltr"; b.textContent = text; return b; };
 
 async function openCard(raw) {
-  const symbol = raw.trim();
+  const symbol = raw.trim().replaceAll("/", "."); // BRK/B: a slash would break the address
   if (!symbol) return;
   const seq = ++state.cardSeq;
   state.card = { loading: symbol };
@@ -355,8 +355,10 @@ function fact(list, label, ...content) {
 // "-3x" must stay one left-to-right unit inside a Hebrew sentence (an isolate keeps the sign in front).
 const multipleText = (m) => `\u2066${m}x\u2069`;
 
-function leverageContent(lev) {
+function leverageContent(lev, checked) {
+  if (!checked) return [el("span", t("card.lev.not_checked"))];
   if (!lev) return [el("span", t("card.lev.none"))];
+  if (lev.unclear) return [el("span", t("card.lev.unclear", { matched: lev.matched }))];
   const kind = lev.leveraged && lev.inverse ? "both" : lev.inverse ? "inverse" : "leveraged";
   const out = [el("span", t(`card.lev.${kind}`)), el("span", t("card.lev.reason", { matched: lev.matched }), "why")];
   if (lev.multiple == null) out.push(el("span", t("card.lev.no_multiple"), "why"));
@@ -397,7 +399,7 @@ function renderCard() {
     const a = c.asset_type;
     fact(facts, t("card.field.type"), el("span", t(`card.type.${a.type}`)),
       el("span", t(`card.basis.${a.basis}`, { word: a.matched ?? "" }), "why"));
-    fact(facts, t("card.field.leverage"), ...leverageContent(c.leverage));
+    fact(facts, t("card.field.leverage"), ...leverageContent(c.leverage, c.leverage_checked));
     fact(facts, t("card.field.class"), el("span", c.share_class ?? t("card.class.none")));
     if (c.same_company.length === 0) {
       fact(facts, t("card.field.same_company"), el("span", t("card.same.none")));

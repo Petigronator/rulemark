@@ -49,11 +49,8 @@ def test_no_famous_real_ticker_or_real_issuer_is_in_the_file(index):
     assert not any(w in text for w in ("vanguard", "proshares", "direxion", "ishares", "invesco"))
 
 
-# Found on 2026-12-15 with the real Nasdaq Trader list: the demo benchmark index "DMX" (from
-# the first demo, before W7) is also a real ETF ticker. Every OTHER demo symbol is unused.
-# Renaming the index touches the whole demo market, so it is the COO's / Roy's call.
-KNOWN_REAL_COLLISIONS = {"DMX"}
-
+# The demo index was once "DMX", which is also a real ETF; found with the real list on
+# 2026-12-15 and renamed, so that public builds show fictional tickers only.
 
 def test_no_new_demo_symbol_exists_in_a_real_list_on_this_pc(index):
     """Local only: skipped when the real lists have not been downloaded on this machine."""
@@ -63,7 +60,7 @@ def test_no_new_demo_symbol_exists_in_a_real_list_on_this_pc(index):
         pytest.skip("real reference files are not on this PC")
     real = {s.symbol for s in parse_nasdaqlisted(files[0].read_text(encoding="utf-8")).securities}
     real |= {s.symbol for s in parse_otherlisted(files[1].read_text(encoding="utf-8")).securities}
-    assert real & {s.symbol for s in index.securities} == KNOWN_REAL_COLLISIONS
+    assert real & {s.symbol for s in index.securities} == set()
 
 
 def test_every_kind_of_card_can_be_shown_in_the_demo(index):
@@ -84,5 +81,5 @@ def test_every_kind_of_card_can_be_shown_in_the_demo(index):
     assert build_card(index, "KDXL")["leverage"]["multiple"] == 3
     kdxs = build_card(index, "KDXS")["leverage"]
     assert kdxs["multiple"] == -3 and kdxs["inverse"] is True
-    assert hit(build_card(index, "DMX"), "KDXL") is not None  # fund names that contain DMX
+    assert hit(build_card(index, "DMKX"), "KDXL") is not None  # fund names that contain DMKX
     assert build_card(index, "ARVO")["found"] and build_card(index, "ARVO")["leverage"] is None

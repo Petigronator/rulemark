@@ -17,9 +17,11 @@ FORBIDDEN_DIRS = {"tests", "test", "fixtures", "data", "refdata", "yfinance", "t
 FORBIDDEN_SUFFIXES = {".sqlite", ".sqlite3", ".db", ".csv", ".parquet", ".feather", ".pkl"}
 SECRET_NAMES = ("ALPACA_API_KEY", "ALPACA_API_SECRET", "FINNHUB_API_KEY",
                 "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "APP_ACCESS_TOKEN", "SEC_USER_AGENT")
-# NAME=value with a non-empty value. An empty placeholder (as in .env.example) is fine.
+# NAME=value with a non-empty value, quoted or not, on one line. An empty placeholder (as in
+# .env.example) is fine. SEC_USER_AGENT starts with a first name, so one letter is enough.
 ASSIGNMENT = re.compile(
-    rb"(?:" + "|".join(SECRET_NAMES).encode() + rb")\s*=\s*[^\s\"'=]{4,}", re.IGNORECASE
+    rb"(?:" + "|".join(SECRET_NAMES).encode() + rb")[ \t]*=[ \t]*[\"']?[^\s\"'=]{4,}"
+    rb"|SEC_USER_AGENT[ \t]*=[ \t]*[\"']?[^\s\"'=]", re.IGNORECASE
 )
 TELEGRAM_TOKEN = re.compile(rb"\b\d{8,10}:[A-Za-z0-9_-]{35}\b")
 SECRETISH_KEY = re.compile(r"KEY|SECRET|TOKEN|PASSWORD|CHAT_ID|USER_AGENT", re.IGNORECASE)

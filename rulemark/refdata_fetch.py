@@ -17,6 +17,7 @@ import logging
 import os
 import tempfile
 import threading
+import time
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
@@ -47,7 +48,11 @@ GENERIC_USER_AGENT = "Rulemark-personal-use/0.1"
 Fetch = Callable[[str, dict], bytes]
 
 # Ids of the notes the card can show (words live in i18n.json).
-NOTE_IDS = ("sec_skipped_no_user_agent", "download_failed_used_older_copy", "download_failed")
+NOTE_IDS = ("sec_skipped_no_user_agent", "sec_skipped_bad_user_agent", "download_failed_used_older_copy", "download_failed")
+
+# Seconds before a failed download is tried again (on a lookup, never in the background).
+RETRY_MISSING = 60.0  # a list is missing: the card is incomplete
+RETRY_OLDER_COPY = 900.0  # yesterday's copy works fine meanwhile
 
 
 class RefDataUnavailable(RuntimeError):
@@ -66,7 +71,7 @@ def http_fetch(url: str, headers: dict) -> bytes:
 
 
 class RefDataLoader:
-    """Gives the current RefIndex; refreshes the cache at most once per calendar day."""
+    """Gives the current RefIndex; downloads each list at most once per calendar day."""
 
     def __init__(
         self,
@@ -75,16 +80,21 @@ class RefDataLoader:
         *,
         fetch: Fetch = http_fetch,
         today: Callable[[], date] = date.today,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.cache_dir = Path(cache_dir) if cache_dir else default_cache_dir()
-        self._ua = (sec_user_agent or "").strip() or None
+        ua = (sec_user_agent or "").strip()
+        # HTTP headers carry plain ASCII on one line; a Hebrew name cannot be sent.
+        self._ua_bad = bool(ua) and not (ua.isascii() and ua.isprintable())
+        self._ua = ua if ua and not self._ua_bad else None
         self._fetch = fetch
         self._today = today
+        self._clock = clock
         self._lock = threading.Lock()
         self._index: RefIndex | None = None
         self._notes: list[str] = []
         self._built_on: date | None = None
-        self._attempted: dict[str, date] = {}
+        self._retry_at: float | None = None  # None: every list is from today
 
     def __repr__(self) -> str:  # the User-Agent must not show up in a repr or a traceback
         return f"RefDataLoader(cache_dir={str(self.cache_dir)!r}, sec={'on' if self._ua else 'off'})"
@@ -92,9 +102,15 @@ class RefDataLoader:
     def get(self) -> tuple[RefIndex, list[str]]:
         with self._lock:
             today = self._today()
-            if self._index is None or self._built_on != today:
+            retry = self._retry_at is not None and self._clock() >= self._retry_at
+            if self._index is None or self._built_on != today or retry:
+                # Raises when there is no list at all; nothing is remembered then, so the
+                # next lookup tries again at once.
                 self._index, self._notes = self._refresh(today)
                 self._built_on = today
+                wait = (RETRY_MISSING if "download_failed" in self._notes else RETRY_OLDER_COPY
+                        if "download_failed_used_older_copy" in self._notes else None)
+                self._retry_at = None if wait is None else self._clock() + wait
             return self._index, list(self._notes)
 
     # ---------- internals ----------
@@ -118,8 +134,7 @@ class RefDataLoader:
         """Text of the file, downloading it first if the copy on disk is not from today."""
         url, parser = FILES[name]
         path = self.cache_dir / name
-        if not self._is_fresh(name, today) and self._attempted.get(name) != today:
-            self._attempted[name] = today  # one attempt per day, success or not
+        if not self._is_fresh(name, today):
             headers = {"User-Agent": self._ua if name == "company_tickers.json" else GENERIC_USER_AGENT}
             try:
                 text = self._fetch(url, headers).decode("utf-8", errors="replace")
@@ -143,7 +158,10 @@ class RefDataLoader:
             raise RefDataUnavailable("no Nasdaq Trader list downloaded or cached")
         sec = None
         sec_as_of = None
-        if self._ua is None:
+        if self._ua_bad:
+            notes.append("sec_skipped_bad_user_agent")
+            log.warning("refdata: SEC skipped, SEC_USER_AGENT in .env must be plain English letters")
+        elif self._ua is None:
             notes.append("sec_skipped_no_user_agent")
             log.info("refdata: SEC skipped, SEC_USER_AGENT is not set in .env; using Nasdaq Trader only")
         else:

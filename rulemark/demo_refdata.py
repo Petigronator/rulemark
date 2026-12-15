@@ -15,7 +15,7 @@ The cases it can show:
   DLMR / DLMRW      one letter more (warrants)   CRYN / CRYN.B two share classes
   FJORD (unknown)   -> FJRD: contains it, and the first word of the company name
   KHT / KGT / KOT   same issuer fund family, near tickers (the founder's VHT case)
-  KDXL / KDXS       fictional leveraged 3x and inverse -3x funds, named after DMX
+  KDXL / KDXS       fictional leveraged 3x and inverse -3x funds, named after DMKX
 """
 from functools import lru_cache
 
@@ -43,10 +43,10 @@ File Creation Time: 0105202609:30|||||||
 
 OTHER_LISTED = """\
 ACT Symbol|Security Name|Exchange|CQS Symbol|ETF|Round Lot Size|Test Issue|NASDAQ Symbol
-DMX|Demo Market Index Fund (fictional)|P|DMX|Y|100|N|DMX
-KDX|Kestrel DMX Index ETF (fictional)|P|KDX|Y|100|N|KDX
-KDXL|Kestrel Daily DMX Bull 3X Shares (fictional)|P|KDXL|Y|100|N|KDXL
-KDXS|Kestrel Daily DMX Bear 3X Shares (fictional)|P|KDXS|Y|100|N|KDXS
+DMKX|Demo Market Index Fund (fictional)|P|DMKX|Y|100|N|DMKX
+KDX|Kestrel DMKX Index ETF (fictional)|P|KDX|Y|100|N|KDX
+KDXL|Kestrel Daily DMKX Bull 3X Shares (fictional)|P|KDXL|Y|100|N|KDXL
+KDXS|Kestrel Daily DMKX Bear 3X Shares (fictional)|P|KDXS|Y|100|N|KDXS
 KGT|Kestrel Information Tech ETF (fictional)|P|KGT|Y|100|N|KGT
 KHT|Kestrel Health Care ETF (fictional)|P|KHT|Y|100|N|KHT
 KOT|Kestrel Mid-Cap Growth ETF (fictional)|P|KOT|Y|100|N|KOT

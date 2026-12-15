@@ -27,7 +27,7 @@ from rulemark.providers.replay import (
 )
 
 DEMO_START_DAY = date(2026, 1, 5)  # a Monday; a fixed, simulated date (deterministic)
-DEMO_INDEX = "DMX"
+DEMO_INDEX = "DMKX"
 DEMO_INDEX_NAME = "Demo Market Index"
 INDEX_VOLATILITY = 0.009  # calmer than the stocks, like a real broad index
 

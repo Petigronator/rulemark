@@ -63,6 +63,20 @@ def normalize_symbol(raw: str) -> str:
     return raw.strip().upper().replace("-", ".")
 
 
+def nasdaq_style(symbol: str) -> str | None:
+    """The Nasdaq Trader spelling of an SEC-style suffix, or None when there is none.
+
+    Preferred BAC.PL -> BAC$L, unit AAC.UN -> AAC.U, warrant AAC.WT -> AAC.W, right
+    AIIA.RI -> AIIA.R. Only a candidate: callers use it when that symbol really exists.
+    """
+    base, _, suffix = symbol.partition(".")
+    if suffix in ("UN", "WT", "RI"):
+        return f"{base}.{suffix[0]}"
+    if suffix.startswith("P") and len(suffix) <= 2:
+        return f"{base}${suffix[1:]}"
+    return None
+
+
 def _read_pipe_file(text: str, required: tuple[str, ...]):
     """(rows as dicts, as-of date). Columns are found by NAME, so a new column is harmless."""
     lines = [ln.rstrip("\r") for ln in text.splitlines() if ln.strip()]
@@ -162,7 +176,7 @@ class RefIndex:
                 self.by_first_word.setdefault(word.upper(), []).append(s)
 
     def get(self, symbol: str) -> Security | None:
-        return self.by_symbol.get(symbol)
+        return self.by_symbol.get(symbol) or self.by_symbol.get(nasdaq_style(symbol) or "")
 
     @classmethod
     def build(
@@ -179,10 +193,10 @@ class RefIndex:
             for s in (parsed.securities if parsed else []):
                 merged.setdefault(s.symbol, s)
         for e in sec or []:
-            have = merged.get(e.ticker)
+            have = merged.get(e.ticker) or merged.get(nasdaq_style(e.ticker) or "")
             if have is not None:
                 if have.cik is None:
-                    merged[e.ticker] = Security(**{**have.__dict__, "cik": e.cik})
+                    merged[have.symbol] = Security(**{**have.__dict__, "cik": e.cik})
             else:  # an SEC-only registrant, e.g. an OTC company the Nasdaq lists do not carry
                 merged[e.ticker] = Security(e.ticker, e.title, None, None, False, e.cik)
         sources = []

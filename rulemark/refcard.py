@@ -34,7 +34,7 @@ RULE_IDS = (
     "fund_name_contains", "name_contains_ticker",
 )
 ASSET_TYPES = ("stock", "etf", "other", "unknown")
-ASSET_BASES = ("etf_flag", "etf_flag_n", "name_word", "source_has_no_type")
+ASSET_BASES = ("etf_flag", "etf_flag_n", "common_wording", "name_word", "source_has_no_type")
 SAME_COMPANY_BASES = ("sec_cik", "company_name")
 
 
@@ -74,6 +74,14 @@ def is_subsequence(short: str, long_: str) -> bool:
 _NOTE_WORDS = re.compile(r"\b(ETNs?|Exchange[- ]Traded Notes?)\b")
 _OTHER_WORDS = re.compile(r"\b(Warrants?|Rights?|Units?|Preferred|Notes?|Debentures?)\b", re.IGNORECASE)
 
+# "Preferred Bank - Common Stock" and "Unit Corporation Common Stock" are plain stocks whose
+# company name happens to contain one of the words above. But "Units, each consisting of one
+# share of Common Stock" also ends that way, so the second pattern rules such names out.
+_ENDS_COMMON = re.compile(r"\b(?:Common (?:Stock|Shares?)|Ordinary Shares?)$", re.IGNORECASE)
+_OTHER_PHRASE = re.compile(
+    r"\bPreferred (?:Stock|Shares?)\b|\b(?:Warrants?|Rights?|Units?)\b.*"
+    r"\b(?:each|purchase|exercisable|convert\w*|consisting)\b", re.IGNORECASE)
+
 
 def classify_asset(name: str, is_etf: bool | None) -> tuple[str, str, str | None]:
     """(type, basis, matched word). Type is stock, etf, other or unknown.
@@ -89,6 +97,8 @@ def classify_asset(name: str, is_etf: bool | None) -> tuple[str, str, str | None
     if is_etf:
         return "etf", "etf_flag", None
     m = _OTHER_WORDS.search(name)
+    if m and _ENDS_COMMON.search(name) and not _OTHER_PHRASE.search(name):
+        return "stock", "common_wording", None
     if m:
         return "other", "name_word", m.group(1)
     return "stock", "etf_flag_n", None
@@ -108,21 +118,27 @@ _PROSHARES = (
     (re.compile(_SHORT), -1),
 )
 _PROSHARES_VIX = (re.compile(r"\bUltra\b"), re.compile(_SHORT))  # multiples differ: not claimed
-_GENERIC_X = re.compile(r"(?<![\w.])(?:(?:Bull|Bear)\s+)?-?\d+(?:\.\d+)?\s?[xX]\b")
+# The Nasdaq list writes some multiply signs as "?": "MicroSectors -3? Short ...".
+_GENERIC_X = re.compile(r"(?<![\w.])(?:(?:Bull|Bear)\s+)?-?\d+(?:\.\d+)?(?:\s?[xX]\b|[?\u00d7](?=\s))")
+# "Short" alone proves nothing: in the real list it is mostly short-dated bond funds ("Ultra
+# Short Income"), sometimes an inverse fund. The card says so instead of choosing.
+_UNCLEAR_SHORT = re.compile(rf"{_SHORT}|\bUltraShort\b", re.IGNORECASE)
 _NEGATIVE_WORD = re.compile(rf"\b(?:Inverse|Bear)\b|{_SHORT}", re.IGNORECASE)
 _ISSUERS = ("ProShares", "Direxion")
 
 
 def _issuer_in(name: str) -> str | None:
+    if re.search(r"\bUltraPro\b", name):  # a ProShares brand; "UltraPro Short Dow30" omits the issuer
+        return "ProShares"
     return next((i for i in _ISSUERS if re.search(rf"\b{i}\b", name)), None)
 
 
-def _lev(multiple, matched, issuer, *, leveraged=None, inverse=None):
+def _lev(multiple, matched, issuer, *, leveraged=None, inverse=None, unclear=False):
     if multiple is not None:
         multiple = int(multiple) if float(multiple).is_integer() else multiple
         leveraged, inverse = abs(multiple) > 1, multiple < 0
     return {"leveraged": bool(leveraged), "inverse": bool(inverse), "multiple": multiple,
-            "matched": matched, "issuer": issuer}
+            "matched": matched, "issuer": issuer, "unclear": unclear}
 
 
 def detect_leverage(name: str, is_fund: bool) -> dict | None:
@@ -153,6 +169,8 @@ def detect_leverage(name: str, is_fund: bool) -> dict | None:
         return _lev(None, m.group(0), issuer, inverse=True)
     if m := re.search(r"\bLeveraged\b", name):
         return _lev(None, m.group(0), issuer, leveraged=True)
+    if m := _UNCLEAR_SHORT.search(name):
+        return _lev(None, m.group(0), issuer, unclear=True)
     return None
 
 
@@ -252,11 +270,14 @@ def build_card(index: RefIndex, raw_symbol: str, notes: list[str] | tuple[str, .
     if not _SYMBOL.match(q):
         raise ValueError("not a ticker symbol")
     sec = index.get(q)
+    if sec:
+        q = sec.symbol  # typed the SEC way (BAC-PL): show the symbol as the list writes it
     same = _same_company(index, q, sec)
     card = {
         "symbol": q, "found": sec is not None,
         "name": sec.name if sec else None, "exchange": sec.exchange if sec else None,
         "asset_type": None, "test_issue": bool(sec and sec.is_test), "leverage": None,
+        "leverage_checked": False,
         "share_class": share_class(sec.name) if sec else None,
         "same_company": same,
         "similar": _similar(index, q, sec),
@@ -268,5 +289,7 @@ def build_card(index: RefIndex, raw_symbol: str, notes: list[str] | tuple[str, .
         # Notes (ETNs) are scanned like funds even though their ETF flag is N.
         is_fund = bool(sec.is_etf) or bool(_NOTE_WORDS.search(sec.name))
         card["leverage"] = detect_leverage(sec.name, is_fund)
+        # An SEC-only row has no fund flag, so its name was never scanned: say that.
+        card["leverage_checked"] = is_fund or sec.is_etf is not None
     return card
 

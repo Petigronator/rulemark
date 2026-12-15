@@ -34,7 +34,7 @@ def test_the_checker_catches_recommendation_wording(text):
 
 @pytest.mark.parametrize("text", [
     "Volatility 30d, annualised", "Information only. Not investment advice.",
-    "Largest intraday drawdown today", "בטא מול DMX", "מידע בלבד. אין בכך ייעוץ השקעות.",
+    "Largest intraday drawdown today", "בטא מול DMKX", "מידע בלבד. אין בכך ייעוץ השקעות.",
     "תנודתיות 30 ימים, שנתית", "Boltix Energy", "Trades today",
 ])
 def test_the_checker_leaves_plain_facts_alone(text):

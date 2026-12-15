@@ -229,7 +229,7 @@ def test_fund_name_containing_the_ticker_links_qqq_with_its_leveraged_funds(inde
 def test_tqqq_and_sqqq_cards(index):
     tqqq, sqqq = build_card(index, "TQQQ"), build_card(index, "SQQQ")
     assert tqqq["leverage"] == {"leveraged": True, "inverse": False, "multiple": 3,
-                                "matched": "UltraPro", "issuer": "ProShares"}
+                                "matched": "UltraPro", "issuer": "ProShares", "unclear": False}
     assert sqqq["leverage"]["inverse"] is True and sqqq["leverage"]["multiple"] == -3
     assert sqqq["leverage"]["matched"] == "UltraPro Short"
     assert tqqq["asset_type"] == {"type": "etf", "basis": "etf_flag", "matched": None}
@@ -260,6 +260,7 @@ def test_similar_list_is_alphabetical_unranked_and_each_row_says_why(index):
     # Nothing that could rank, highlight or pre-select: the exact shape of a row.
     assert set(card["similar"][0]) == {"symbol", "name", "exchange", "asset_type", "rules"}
     assert set(card) == {"symbol", "found", "name", "exchange", "asset_type", "test_issue", "leverage",
+                         "leverage_checked",
                          "share_class", "same_company", "similar", "sources", "notes", "demo"}
 
 
