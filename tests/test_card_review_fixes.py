@@ -122,9 +122,22 @@ def test_share_classes_of_one_company_are_still_linked(a, b):
     ("Example Corp. Units, each consisting of one share of Class A Common Stock", "other"),
     ("Example Corp - Rights that convert into Class A Common Stock", "other"),
     ("Example Bank 5.00% Series B Preferred Stock", "other"),
+    # real wording: the lists shorten these words, and "$" in a symbol marks a preferred series
+    ("Example Bank Corporation Non Cumulative Perpetual Conv Pfd Ser L", "other"),
+    ("Example Insurance Ltd 5.625% Perpetual Non-Cumulative Preference Shares", "other"),
+    ("Example Power, LLC First Mortgage Bonds, 4.875% Series Due September 1, 2066", "other"),
+    ("Example Edge Acquisition Corporation Rights to receive one-fourth of one share of Common Stock", "other"),
+    ("Example Telecom Ltd American Depositary Shares", "stock"),
+    ("Example Municipal Bond Fund, Inc. Common Stock", "stock"),
+    ("RTX Corporation Common Stock", "stock"),
 ])
 def test_a_company_called_preferred_or_unit_is_still_a_stock(name, expected):
     assert classify_asset(name, False)[0] == expected
+
+
+def test_a_dollar_sign_in_the_symbol_marks_a_preferred_series_or_note():
+    card = build_card(index_of(stock("EQH$A", "Example Holdings, Inc. Depositary Shares")), "EQH$A")
+    assert card["asset_type"] == {"type": "other", "basis": "symbol_suffix", "matched": "$"}
 
 
 # ---------- leverage ----------

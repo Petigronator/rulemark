@@ -34,7 +34,7 @@ RULE_IDS = (
     "fund_name_contains", "name_contains_ticker",
 )
 ASSET_TYPES = ("stock", "etf", "other", "unknown")
-ASSET_BASES = ("etf_flag", "etf_flag_n", "common_wording", "name_word", "source_has_no_type")
+ASSET_BASES = ("etf_flag", "etf_flag_n", "common_wording", "name_word", "symbol_suffix", "source_has_no_type")
 SAME_COMPANY_BASES = ("sec_cik", "company_name")
 
 
@@ -72,18 +72,21 @@ def is_subsequence(short: str, long_: str) -> bool:
 # ---------- asset type ----------
 
 _NOTE_WORDS = re.compile(r"\b(ETNs?|Exchange[- ]Traded Notes?)\b")
-_OTHER_WORDS = re.compile(r"\b(Warrants?|Rights?|Units?|Preferred|Notes?|Debentures?)\b", re.IGNORECASE)
+# The lists shorten some of these ("Pfd"). "Bonds" only in the plural: a "Municipal Bond Fund"
+# is not a bond.
+_OTHER_WORDS = re.compile(
+    r"\b(Warrants?|Rights?|Units?|Preferred|Preference|Pfd|Notes?|Debentures?|Bonds)\b", re.IGNORECASE)
 
 # "Preferred Bank - Common Stock" and "Unit Corporation Common Stock" are plain stocks whose
 # company name happens to contain one of the words above. But "Units, each consisting of one
 # share of Common Stock" also ends that way, so the second pattern rules such names out.
 _ENDS_COMMON = re.compile(r"\b(?:Common (?:Stock|Shares?)|Ordinary Shares?)$", re.IGNORECASE)
 _OTHER_PHRASE = re.compile(
-    r"\bPreferred (?:Stock|Shares?)\b|\b(?:Warrants?|Rights?|Units?)\b.*"
-    r"\b(?:each|purchase|exercisable|convert\w*|consisting)\b", re.IGNORECASE)
+    r"\b(?:Preferred|Preference|Pfd) (?:Stock|Shares?)\b|\b(?:Warrants?|Rights?|Units?)\b.*"
+    r"\b(?:each|purchase|receive|exercisable|convert\w*|consisting)\b", re.IGNORECASE)
 
 
-def classify_asset(name: str, is_etf: bool | None) -> tuple[str, str, str | None]:
+def classify_asset(name: str, is_etf: bool | None, symbol: str = "") -> tuple[str, str, str | None]:
     """(type, basis, matched word). Type is stock, etf, other or unknown.
 
     The ETF flag of the Nasdaq Trader files decides ETF. A name that says it is a note,
@@ -101,6 +104,8 @@ def classify_asset(name: str, is_etf: bool | None) -> tuple[str, str, str | None
         return "stock", "common_wording", None
     if m:
         return "other", "name_word", m.group(1)
+    if "$" in symbol:  # Nasdaq Trader's mark for a preferred series or a listed note
+        return "other", "symbol_suffix", "$"
     return "stock", "etf_flag_n", None
 
 
@@ -197,7 +202,7 @@ def issuer_of(name: str) -> str | None:
 
 def _row(s: Security) -> dict:
     return {"symbol": s.symbol, "name": s.name, "exchange": s.exchange,
-            "asset_type": classify_asset(s.name, s.is_etf)[0]}
+            "asset_type": classify_asset(s.name, s.is_etf, s.symbol)[0]}
 
 
 def _same_company(index: RefIndex, q: str, sec: Security | None) -> list[dict]:
@@ -284,7 +289,7 @@ def build_card(index: RefIndex, raw_symbol: str, notes: list[str] | tuple[str, .
         "sources": list(index.sources), "notes": list(notes), "demo": index.demo,
     }
     if sec:
-        kind, basis, matched = classify_asset(sec.name, sec.is_etf)
+        kind, basis, matched = classify_asset(sec.name, sec.is_etf, sec.symbol)
         card["asset_type"] = {"type": kind, "basis": basis, "matched": matched}
         # Notes (ETNs) are scanned like funds even though their ETF flag is N.
         is_fund = bool(sec.is_etf) or bool(_NOTE_WORDS.search(sec.name))
