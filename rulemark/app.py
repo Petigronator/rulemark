@@ -14,8 +14,17 @@ from pathlib import Path
 from typing import Annotated, Protocol
 from urllib.parse import urlparse
 
-from fastapi import Depends, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import (
+    Depends,
+    FastAPI,
+    HTTPException,
+    Response,
+    WebSocket,
+    WebSocketDisconnect,
+)
 from fastapi.staticfiles import StaticFiles
+from pydantic import Base64Bytes, BaseModel
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.requests import HTTPConnection
 
 from rulemark.config import Settings, get_settings
@@ -24,6 +33,7 @@ from rulemark.hub import Hub
 from rulemark.providers.base import MarketDataProvider
 from rulemark.refcard import build_card
 from rulemark.refdata import RefDataUnavailable, RefIndex
+from rulemark.rules import RuleBook, RuleError
 
 STATIC_DIR = Path(__file__).parent / "static"
 log = logging.getLogger("rulemark.app")
@@ -60,6 +70,22 @@ def _origin_allowed(ws: WebSocket) -> bool:
     return urlparse(origin).netloc == ws.headers.get("host")
 
 
+def this_pc_only(app: FastAPI) -> None:
+    """Answer only requests addressed to this PC.
+
+    Without it, a website could point its own address at 127.0.0.1 (DNS rebinding) and read
+    the user's private messages. Used whenever the server listens on this PC only.
+    """
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+
+
+class NewRule(BaseModel):
+    symbol: str
+    level: float
+    note: str = ""
+    audio: Base64Bytes | None = None  # webm; inside the JSON so a rule is saved whole or not at all
+
+
 class RefDataSource(Protocol):
     """Where the ticker card gets its reference lists (a RefDataLoader, or a fixed index)."""
 
@@ -83,6 +109,7 @@ def create_app(
     demo: bool | None = None,
     refdata: RefDataSource | None = None,
     flush_interval: float = 0.05,
+    rules: RuleBook | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     is_demo = provider is None if demo is None else demo
@@ -90,10 +117,12 @@ def create_app(
         provider = DemoProvider(
             seed=settings.demo_seed, speed=settings.demo_speed, warmup_minutes=45
         )
+    rules = rules or RuleBook()  # no file given: kept in memory only
     hub = Hub(
         provider, names or DEMO_NAMES, index, demo=is_demo,
         flush_interval=flush_interval,
         speed=getattr(provider, "speed", None),
+        rules=rules,
     )
 
     @asynccontextmanager
@@ -104,6 +133,7 @@ def create_app(
             yield
         finally:
             await hub.stop()
+            rules.close()
 
     app = FastAPI(title=settings.app_display_name, lifespan=lifespan)
     if refdata is None:
@@ -149,6 +179,42 @@ def create_app(
             return await asyncio.to_thread(build_card, index, symbol, notes)  # scans ~16,000 names
         except ValueError:
             raise HTTPException(status_code=422, detail="not a ticker symbol") from None
+
+    # ---------- the user's own levels and messages (I1) ----------
+
+    @app.get("/api/rules")
+    async def list_rules(user: CurrentUser):
+        return {"rules": rules.rules_of(user.id)}
+
+    @app.post("/api/rules", status_code=201)
+    async def add_rule(new: NewRule, user: CurrentUser):
+        feed = feed_or_404(new.symbol)
+        price = feed.state.last_price or (feed.daily[-1].close if feed.daily else 0.0)
+        try:
+            return rules.add(user.id, feed.symbol, new.level, price, note=new.note, audio=new.audio)
+        except RuleError as exc:
+            raise HTTPException(status_code=422, detail=exc.code) from None
+
+    @app.get("/api/rules/{rule_id}/audio")
+    async def rule_audio(rule_id: int, user: CurrentUser):
+        audio = rules.audio(user.id, rule_id)
+        if audio is None:
+            raise HTTPException(status_code=404, detail="no recording")
+        return Response(audio, media_type="audio/webm", headers={"cache-control": "no-store"})
+
+    @app.put("/api/rules/{rule_id}/seen", status_code=204)
+    async def rule_seen(rule_id: int, user: CurrentUser):
+        if not rules.mark_seen(user.id, rule_id):
+            raise HTTPException(status_code=404, detail="unknown rule")
+
+    @app.delete("/api/rules/{rule_id}", status_code=204)
+    async def delete_rule(rule_id: int, user: CurrentUser):
+        if not rules.delete(user.id, rule_id):
+            raise HTTPException(status_code=404, detail="unknown rule")
+
+    @app.delete("/api/rules", status_code=204)
+    async def delete_all_rules(user: CurrentUser):
+        rules.delete_all(user.id)
 
     @app.websocket("/ws")
     async def ws_endpoint(ws: WebSocket, user: CurrentUser):
