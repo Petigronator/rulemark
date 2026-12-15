@@ -25,6 +25,10 @@ class RefDataFormatError(ValueError):
     """A reference file does not look like the format we expect. Never guessed around."""
 
 
+class RefDataUnavailable(RuntimeError):
+    """No Nasdaq list at all: neither downloaded nor cached."""
+
+
 @dataclass(frozen=True)
 class Security:
     symbol: str

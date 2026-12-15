@@ -23,8 +23,7 @@ from rulemark.demo import DEMO_INDEX, DEMO_NAMES, DemoProvider
 from rulemark.hub import Hub
 from rulemark.providers.base import MarketDataProvider
 from rulemark.refcard import build_card
-from rulemark.refdata import RefIndex
-from rulemark.refdata_fetch import RefDataLoader, RefDataUnavailable
+from rulemark.refdata import RefDataUnavailable, RefIndex
 
 STATIC_DIR = Path(__file__).parent / "static"
 log = logging.getLogger("rulemark.app")
@@ -114,6 +113,8 @@ def create_app(
             from rulemark.demo_refdata import demo_index
             refdata = _FixedSource(demo_index())
         else:
+            # Imported only here: the public build leaves the downloader out (rulemark.spec).
+            from rulemark.refdata_fetch import RefDataLoader
             ua = settings.sec_user_agent.get_secret_value() if settings.sec_user_agent else None
             refdata = RefDataLoader(sec_user_agent=ua)  # downloads on the first card request
     ref_source = refdata

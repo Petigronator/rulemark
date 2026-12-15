@@ -1,11 +1,14 @@
 """/api/ticker/{symbol}/card: demo mode uses only the fictional file, personal mode the real lists."""
+import subprocess
+import sys
 from datetime import date
+from pathlib import Path
 
 import pytest
 import refdata_fixtures as fx
 from fastapi.testclient import TestClient
 
-from rulemark import app as app_module
+from rulemark import refdata_fetch
 from rulemark.app import create_app
 from rulemark.config import Settings
 from rulemark.demo import DemoProvider
@@ -54,9 +57,20 @@ def test_demo_card_comes_from_the_fictional_file():
 def test_demo_mode_never_builds_the_real_downloader(monkeypatch):
     def boom(*a, **k):
         raise AssertionError("the demo must not create the real reference loader")
-    monkeypatch.setattr(app_module, "RefDataLoader", boom)
+    monkeypatch.setattr(refdata_fetch, "RefDataLoader", boom)
     with TestClient(make_app(demo=True)) as c:
         assert c.get("/api/ticker/KHT/card").status_code == 200
+
+
+def test_the_demo_runs_without_the_downloader_and_its_web_client():
+    """The public build excludes these modules (packaging/rulemark.spec), so nothing may need them."""
+    code = ("import sys\nfor m in ('rulemark.refdata_fetch', 'httpx', 'httpcore', 'certifi'): sys.modules[m] = None\n"
+            "import rulemark.desktop\nfrom rulemark.app import create_app\nfrom rulemark.config import Settings\n"
+            "create_app(Settings(_env_file=None), demo=True)\n")
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=False)
+    assert done.returncode == 0, done.stderr[-800:]
+    spec = (Path(__file__).parent.parent / "packaging" / "rulemark.spec").read_text(encoding="utf-8")
+    assert '"rulemark.refdata_fetch", "httpx", "httpcore", "certifi"' in spec
 
 
 def test_unknown_symbol_still_returns_a_card_with_similar_tickers():

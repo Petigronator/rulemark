@@ -40,6 +40,8 @@ a = Analysis(
     # never ship a Qt/Tk toolkit pywebview might otherwise pick up.
     excludes=["yfinance", "curl_cffi", "telegram", "tests", "pytest", "_pytest",
               "PyQt5", "PyQt6", "PySide2", "PySide6", "tkinter", "IPython", "matplotlib",
+              # the real-list downloader is personal mode only, so it and its web client stay out
+              "rulemark.refdata_fetch", "httpx", "httpcore", "certifi",
               # pandas imports these only for features the demo never uses (SQL, HTML tables)
               "sqlalchemy", "lxml", "bs4", "soupsieve", "setuptools", "_distutils_hack"],
     # NOT excluded on purpose: opentelemetry (FastAPI imports it at start-up; the

@@ -26,6 +26,7 @@ import httpx
 
 from rulemark.refdata import (
     RefDataFormatError,
+    RefDataUnavailable,
     RefIndex,
     parse_nasdaqlisted,
     parse_otherlisted,
@@ -53,10 +54,6 @@ NOTE_IDS = ("sec_skipped_no_user_agent", "sec_skipped_bad_user_agent", "download
 # Seconds before a failed download is tried again (on a lookup, never in the background).
 RETRY_MISSING = 60.0  # a list is missing: the card is incomplete
 RETRY_OLDER_COPY = 900.0  # yesterday's copy works fine meanwhile
-
-
-class RefDataUnavailable(RuntimeError):
-    """No Nasdaq list at all: neither downloaded nor cached."""
 
 
 def default_cache_dir() -> Path:
