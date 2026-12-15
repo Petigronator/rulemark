@@ -61,7 +61,7 @@ Planned on top: SQLite moving to Postgres through SQLAlchemy, and every table ke
 ## Testing
 
 ```
-142 passed · ruff clean · GitHub Actions on every push
+359 passed · ruff clean · GitHub Actions on every push
 ```
 
 - **Test-first:** every module was written against failing tests first.
