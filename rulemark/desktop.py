@@ -233,6 +233,69 @@ def show_message(text: str, title: str = "Rulemark", error: bool = False) -> Non
     ctypes.windll.user32.MessageBoxW(None, text, title, flags)
 
 
+# ---------- window size ----------
+# pywebview takes width, height, x and y in LOGICAL pixels and multiplies them by the Windows
+# display scale. So a fixed 1280x800 on a 1920x1080 screen at 150% asks for 1920x1200 real
+# pixels, more than the screen: the title bar and left edge ended up off-screen (Roy, 2026-12-15).
+
+DESIRED_SIZE = (1280, 800)
+MIN_SIZE = (960, 600)
+WINDOW_MARGIN = 8  # logical pixels kept free on every side of the work area
+
+
+@dataclass(frozen=True)
+class WindowGeometry:
+    width: int
+    height: int
+    x: int | None  # None: let the window toolkit centre it
+    y: int | None
+    min_size: tuple[int, int]
+
+
+def default_window() -> WindowGeometry:
+    """The old fixed size, used when the screen cannot be measured."""
+    return WindowGeometry(*DESIRED_SIZE, None, None, MIN_SIZE)
+
+
+def fit_window(work_area: tuple[int, int, int, int], scale: float) -> WindowGeometry:
+    """Window size and position (logical pixels) that fits the screen's work area, centred.
+
+    work_area is (left, top, right, bottom) in PHYSICAL pixels, i.e. the screen without the
+    taskbar. scale is the Windows display scale (1.5 = 150%). The size never grows past
+    the desired 1280x800; on a smaller or heavily scaled screen it shrinks to fit.
+    """
+    left, top, right, bottom = (v / scale for v in work_area)  # to logical pixels
+    avail_w = int(right - left) - 2 * WINDOW_MARGIN
+    avail_h = int(bottom - top) - 2 * WINDOW_MARGIN
+    width, height = min(DESIRED_SIZE[0], avail_w), min(DESIRED_SIZE[1], avail_h)
+    x = int(left + (right - left - width) / 2)
+    y = int(top + (bottom - top - height) / 2)
+    return WindowGeometry(width, height, x, y, (min(MIN_SIZE[0], width), min(MIN_SIZE[1], height)))
+
+
+def query_work_area() -> tuple[tuple[int, int, int, int], float] | None:
+    """((left, top, right, bottom) physical pixels, display scale) of the primary screen, or None."""
+    if sys.platform != "win32":
+        return None
+    try:
+        import ctypes.wintypes  # inside: only needed on Windows
+
+        user32 = ctypes.windll.user32
+        user32.SetProcessDPIAware()  # without it Windows reports scaled-down numbers
+        rect = ctypes.wintypes.RECT()
+        if not user32.SystemParametersInfoW(0x0030, 0, ctypes.byref(rect), 0):  # SPI_GETWORKAREA
+            return None
+        dpi = user32.GetDpiForSystem() if hasattr(user32, "GetDpiForSystem") else 96
+        return (rect.left, rect.top, rect.right, rect.bottom), max(dpi, 96) / 96
+    except (OSError, AttributeError):
+        return None
+
+
+def choose_window() -> WindowGeometry:
+    measured = query_work_area()
+    return fit_window(*measured) if measured else default_window()
+
+
 # ---------- main ----------
 
 def main() -> int:
@@ -262,8 +325,11 @@ def main() -> int:
     try:
         import webview  # lazy: CI on Linux has no pywebview, and tests never open a window
 
+        geo = choose_window()
+        log.info("window %sx%s at %s,%s", geo.width, geo.height, geo.x, geo.y)
         webview.create_window(
-            window_title(), running.url, width=1280, height=800, min_size=(960, 600)
+            window_title(), running.url, width=geo.width, height=geo.height,
+            x=geo.x, y=geo.y, min_size=geo.min_size,
         )
         # edgechromium is forced so a missing runtime is an error, not a silent
         # fall-back to the old Internet Explorer engine.

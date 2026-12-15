@@ -173,3 +173,60 @@ def test_version_is_single_sourced():
     assert rulemark.__version__ == "0.1.0"
     assert rulemark.__version__ in desktop.window_title()
     assert "synthetic" in desktop.window_title().lower()
+
+
+# ---------- window size: fit the screen's work area, DPI-aware, centred ----------
+# pywebview takes width/height/x/y in LOGICAL pixels and multiplies by the DPI scale. A
+# 1280x800 window on a 1920x1080 screen at 150% needs 1920x1200 physical pixels: too big.
+
+def physical_size(g, scale):
+    return g.width * scale, g.height * scale
+
+
+@pytest.mark.parametrize("work, scale, expected", [
+    # work area in PHYSICAL pixels (screen minus taskbar), DPI scale, expected logical window
+    ((1280, 680), 1.0, (1264, 664)),     # 1280x720 screen, 40 px taskbar: shrinks to fit
+    ((1366, 728), 1.0, (1280, 712)),     # 1366x768: width fits, height shrinks
+    ((1920, 1040), 1.0, (1280, 800)),    # 1920x1080: the normal size, nothing to fix
+    ((1920, 1040), 1.5, (1264, 677)),    # Roy's screen: 1920x1080 at 150% = 1280x720 logical
+    ((1920, 1040), 1.25, (1280, 800)),   # 150% is the problem; 125% still fits
+])
+def test_window_fits_the_work_area_and_is_centred(work, scale, expected):
+    g = desktop.fit_window(work_area=(0, 0, *work), scale=scale)
+    assert (g.width, g.height) == expected
+    # it fits inside the work area in PHYSICAL pixels, which is what the old 1280x800 did not
+    pw, ph = physical_size(g, scale)
+    assert pw <= work[0] and ph <= work[1]
+    # centred: equal space left and right, and above and below (within one pixel of rounding)
+    assert abs(g.x * scale * 2 + pw - work[0]) <= 2 * scale and abs(g.y * scale * 2 + ph - work[1]) <= 2 * scale
+
+
+def test_the_old_fixed_size_overflowed_on_roys_screen():
+    """Wrong way next to right way: 1280x800 logical at 150% on a 1920x1040 work area."""
+    assert (1280 * 1.5, 800 * 1.5) == (1920.0, 1200.0)  # wrong way: 160 px taller than the work area
+    g = desktop.fit_window(work_area=(0, 0, 1920, 1040), scale=1.5)
+    assert g.height * 1.5 <= 1040  # right way
+
+
+def test_a_work_area_that_does_not_start_at_zero_moves_the_window_with_it():
+    """Taskbar on the left or top: the work area starts at (80, 0) physical."""
+    g = desktop.fit_window(work_area=(80, 0, 1920, 1080), scale=1.0)
+    assert g.x >= 80 and g.x + g.width <= 1920
+
+
+def test_minimum_size_never_exceeds_the_window():
+    g = desktop.fit_window(work_area=(0, 0, 800, 500), scale=1.0)
+    assert g.min_size[0] <= g.width and g.min_size[1] <= g.height and g.width <= 800 and g.height <= 500
+
+
+def test_without_screen_info_the_old_default_is_used():
+    g = desktop.default_window()
+    assert (g.width, g.height, g.x, g.y) == (1280, 800, None, None)
+    assert desktop.query_work_area() is None or len(desktop.query_work_area()) == 2
+
+
+@windows_only
+def test_the_real_screen_query_returns_sane_numbers():
+    area, scale = desktop.query_work_area()
+    left, top, right, bottom = area
+    assert right - left >= 640 and bottom - top >= 480 and 1.0 <= scale <= 5.0
