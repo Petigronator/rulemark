@@ -33,6 +33,12 @@
   <div class="demo-banner" role="status" data-i18n="banner.demo"></div>
 
   <main>
+    <!-- Appears only when the price reached a level the user set. -->
+    <section class="panel reached-panel" id="reached-panel" aria-labelledby="reached-title" hidden>
+      <div class="panel-head"><h2 id="reached-title" data-i18n="rules.reached_title"></h2></div>
+      <div id="reached-body" aria-live="polite"></div>
+    </section>
+
     <section class="panel card-panel" id="card-panel" aria-labelledby="card-title" hidden>
       <div class="panel-head">
         <h2 id="card-title" data-i18n="card.title"></h2>
@@ -83,6 +89,29 @@
       <p class="muted" data-i18n="metrics.hint"></p>
       <div id="metrics"></div>
     </section>
+
+    <section class="panel rules-panel" aria-labelledby="rules-title">
+      <div class="panel-head"><h2 id="rules-title" data-i18n="rules.title"></h2></div>
+      <p class="muted" data-i18n="rules.hint"></p>
+      <form id="rule-form" autocomplete="off">
+        <label id="rule-level-label" for="rule-level"></label>
+        <input id="rule-level" type="number" min="0" step="any" inputmode="decimal" dir="ltr">
+        <label for="rule-note" data-i18n="rules.note"></label>
+        <textarea id="rule-note" rows="2" maxlength="500" dir="auto"></textarea>
+        <div class="rule-actions">
+          <button type="button" id="rule-record" class="btn"></button>
+          <button type="button" id="rule-listen" class="btn" data-i18n="rules.listen" hidden></button>
+          <button type="button" id="rule-discard" class="btn" data-i18n="rules.discard" hidden></button>
+          <button type="submit" id="rule-save" class="btn" data-i18n="rules.save"></button>
+          <button type="button" id="rule-example" class="how-btn" data-i18n="rules.example"></button>
+        </div>
+        <p id="rule-status" class="muted" role="status"></p>
+        <p id="rule-example-text" class="card-note" hidden></p>
+      </form>
+      <p id="rule-none" class="muted" data-i18n="rules.none"></p>
+      <ul id="rule-list"></ul>
+      <button type="button" id="rule-delete-all" class="btn" data-i18n="rules.delete_all" hidden></button>
+    </section>
   </main>
 
   <footer class="footer">
@@ -93,6 +122,7 @@
   </footer>
 
   <script src="/vendor/lightweight-charts.standalone.production.js"></script>
+  <script src="/rules.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

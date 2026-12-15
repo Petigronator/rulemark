@@ -463,6 +463,7 @@ function select(symbol) {
   state.explain = null;
   markSelected();
   applyI18n();
+  renderForm(); // the level field names the selected symbol
   buildMetrics();
   loadHistory();
   refreshExplain();
@@ -475,6 +476,8 @@ function setLang(lang) {
   buildTable();
   buildMetrics();
   renderCard();
+  document.getElementById("rule-example-text").hidden = true; // it was in the other language
+  renderRules();
 }
 
 // ---------- footer and connection status ----------
@@ -524,6 +527,9 @@ function onMessage(msg) {
     // After a RE-connect the chart may have missed bars; the first snapshot needs no reload.
     if (state.selected && state.seenSnapshot) loadHistory();
     state.seenSnapshot = true;
+    loadRules(); // also catches a level that was reached while the page was disconnected
+  } else if (msg.type === "rule_reached") {
+    ruleReached(msg.rule);
   } else if (msg.type === "update") {
     for (const u of msg.updates) {
       state.rows.set(u.symbol, u);
@@ -568,6 +574,7 @@ async function main() {
     openCard(document.getElementById("lookup-input").value);
   });
   document.getElementById("card-close").addEventListener("click", closeCard);
+  initRules();
   applyI18n();
   initChart();
 
