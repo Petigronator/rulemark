@@ -135,3 +135,51 @@ def test_planted_env_still_fails_and_normal_files_still_pass(good):
     assert check_bundle.scan(good) == []
     (good / "_internal" / ".env").write_text("APP_PORT=1\n", encoding="utf-8")
     assert any(".env" in p for p in check_bundle.scan(good))
+
+
+# ---------- W7: real reference lists must never ship (decisions.md #17) ----------
+
+REAL_NASDAQ = "Symbol|Security Name|Market Category|Test Issue|Financial Status|Round Lot Size|ETF|NextShares\nAAPL|Apple Inc.|Q|N|N|100|N|N\n"
+REAL_OTHER = "ACT Symbol|Security Name|Exchange|CQS Symbol|ETF|Round Lot Size|Test Issue|NASDAQ Symbol\n"
+REAL_SEC = '{"0":{"cik_str":320193,"ticker":"AAPL","title":"Apple Inc."}}'
+
+
+@pytest.mark.parametrize("where", [
+    "_internal/nasdaqlisted.txt", "_internal/otherlisted.txt", "_internal/company_tickers.json",
+    "_internal/company_tickers_mf.json", "_internal/rulemark/company_tickers.json",
+    "_internal/rulemark/static/nasdaqlisted.txt", "_internal/refdata/anything.dat",
+])
+def test_planted_reference_files_fail(good, where):
+    target = good / where
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(REAL_SEC if where.endswith(".json") else REAL_NASDAQ, encoding="utf-8")
+    problems = check_bundle.scan(good)
+    assert any(where in p for p in problems), problems
+
+
+@pytest.mark.parametrize("content", [REAL_NASDAQ, REAL_OTHER, REAL_SEC])
+def test_reference_data_renamed_to_an_allowed_name_is_still_found_by_content(good, content):
+    """The allowlist alone would pass a real list saved as app.js: the content is checked too."""
+    (good_static(good) / "app.js").write_text(content, encoding="utf-8")
+    problems = check_bundle.scan(good)
+    assert any("reference list content" in p and "app.js" in p for p in problems), problems
+
+
+def test_the_sec_user_agent_assignment_is_a_secret(good):
+    (good_static(good) / "app.js").write_text("SEC_USER_AGENT=Jane Doe jane@example.invalid\n", encoding="utf-8")
+    problems = check_bundle.scan(good)
+    assert any("secret assignment" in p for p in problems) and "jane@" not in " ".join(problems)
+
+
+def test_the_sec_user_agent_value_from_the_local_env_is_found_anywhere(good, tmp_path):
+    env = tmp_path / ".env"
+    env.write_text("SEC_USER_AGENT=Jane Doe jane@example.invalid\n", encoding="utf-8")
+    (good_static(good) / "app.js").write_bytes(b"x Jane Doe jane@example.invalid x")
+    assert any("local .env" in p for p in check_bundle.scan(good, env_file=env))
+
+
+def test_the_signatures_match_the_file_formats_we_parse():
+    """demo_refdata.py is compiled into the exe, not shipped as a file; if it ever were shipped
+    as text, the check would say so. The signatures must match the formats the parsers read."""
+    from rulemark import demo_refdata
+    assert any(sig in demo_refdata.NASDAQ_LISTED.encode() for sig in check_bundle.REFERENCE_SIGNATURES)

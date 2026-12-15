@@ -26,6 +26,17 @@ from rulemark.textnorm import (
 
 _SYMBOL = re.compile(r"^[A-Z0-9][A-Z0-9.$^]{0,11}$")
 
+# Every id the card can send. The front end turns each into words (i18n.json, both
+# languages); tests/test_ui_text.py fails if one of them has no text.
+RULE_IDS = (
+    "one_letter_different", "two_letters_swapped", "contained_in", "contains",
+    "first_word_of_name", "first_word_of_your_name", "same_issuer_family",
+    "fund_name_contains", "name_contains_ticker",
+)
+ASSET_TYPES = ("stock", "etf", "other", "unknown")
+ASSET_BASES = ("etf_flag", "etf_flag_n", "name_word", "source_has_no_type")
+SAME_COMPANY_BASES = ("sec_cik", "company_name")
+
 
 # ---------- edit distance 1 and subsequences (stdlib only, no new package) ----------
 
@@ -189,7 +200,7 @@ def _same_company(index: RefIndex, q: str, sec: Security | None) -> list[dict]:
     return [{**_row(index.by_symbol[sym]), "basis": basis} for sym, basis in sorted(found.items())]
 
 
-def _similar(index: RefIndex, q: str, sec: Security | None, skip: set[str]) -> list[dict]:
+def _similar(index: RefIndex, q: str, sec: Security | None) -> list[dict]:
     hits: dict[str, list[dict]] = {}
 
     def add(symbol: str, rule: str, **params) -> None:
@@ -201,7 +212,7 @@ def _similar(index: RefIndex, q: str, sec: Security | None, skip: set[str]) -> l
     q_issuer = issuer_of(sec.name) if q_fund else None
     for o in index.securities:
         s = o.symbol
-        if s == q or o.is_test or s in skip:
+        if s == q or o.is_test:
             continue
         kind = edit_kind(q, s)
         if kind == "substitution":
@@ -217,20 +228,20 @@ def _similar(index: RefIndex, q: str, sec: Security | None, skip: set[str]) -> l
         if kind and q_issuer and o.is_etf and (issuer_of(o.name) or "").lower() == q_issuer.lower():
             add(s, "same_issuer_family", issuer=q_issuer)
     for o in index.by_first_word.get(q, []):  # ZOOM: the first word of "Zoom Communications"
-        if o.symbol != q and o.symbol not in skip:
+        if o.symbol != q:
             add(o.symbol, "first_word_of_name", word=first_word(o.name))
     word = first_word(sec.name) if sec else None
     other = index.get(word.upper()) if word else None
-    if other and other.symbol != q and not other.is_test and other.symbol not in skip:
+    if other and other.symbol != q and not other.is_test:
         add(other.symbol, "first_word_of_your_name", word=word)
     if len(q) >= 3:
         for o in index.by_caps_token.get(q, []):  # QQQ in "ProShares UltraPro QQQ"
-            if o.symbol != q and o.symbol not in skip:
+            if o.symbol != q:
                 add(o.symbol, "fund_name_contains", word=q)
     if q_fund:
         for tok in sorted(all_caps_tokens(sec.name)):
             o = index.get(tok)
-            if o and o.symbol != q and not o.is_test and o.symbol not in skip:
+            if o and o.symbol != q and not o.is_test:
                 add(o.symbol, "name_contains_ticker", word=tok)
     return [{**_row(index.by_symbol[s]), "rules": hits[s]} for s in sorted(hits)]
 
@@ -248,7 +259,7 @@ def build_card(index: RefIndex, raw_symbol: str, notes: list[str] | tuple[str, .
         "asset_type": None, "test_issue": bool(sec and sec.is_test), "leverage": None,
         "share_class": share_class(sec.name) if sec else None,
         "same_company": same,
-        "similar": _similar(index, q, sec, {c["symbol"] for c in same}),
+        "similar": _similar(index, q, sec),
         "sources": list(index.sources), "notes": list(notes), "demo": index.demo,
     }
     if sec:

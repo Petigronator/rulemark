@@ -19,6 +19,12 @@
       <span class="brand-tag" data-i18n="app.tagline"></span>
     </div>
     <div class="topbar-right">
+      <!-- Ticker lookup: opens the ID card. The input and button text come from i18n.json. -->
+      <form id="lookup" class="lookup" role="search" autocomplete="off">
+        <label class="sr-only" for="lookup-input" data-i18n="lookup.label"></label>
+        <input id="lookup-input" type="text" maxlength="12" spellcheck="false" autocapitalize="characters" dir="ltr">
+        <button type="submit" class="btn" data-i18n="lookup.button"></button>
+      </form>
       <span class="conn" id="conn"><span class="dot"></span><span id="conn-text"></span></span>
       <button type="button" id="lang-toggle" class="btn"></button>
     </div>
@@ -27,6 +33,14 @@
   <div class="demo-banner" role="status" data-i18n="banner.demo"></div>
 
   <main>
+    <section class="panel card-panel" id="card-panel" aria-labelledby="card-title" hidden>
+      <div class="panel-head">
+        <h2 id="card-title" data-i18n="card.title"></h2>
+        <button type="button" id="card-close" class="btn" data-i18n="card.close"></button>
+      </div>
+      <div id="card-body" aria-live="polite"></div>
+    </section>
+
     <section class="panel watchlist" aria-labelledby="watch-title">
       <div class="panel-head">
         <h2 id="watch-title" data-i18n="watch.title"></h2>

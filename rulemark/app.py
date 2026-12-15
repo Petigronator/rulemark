@@ -11,7 +11,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Protocol
 from urllib.parse import urlparse
 
 from fastapi import Depends, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
@@ -22,6 +22,9 @@ from rulemark.config import Settings, get_settings
 from rulemark.demo import DEMO_INDEX, DEMO_NAMES, DemoProvider
 from rulemark.hub import Hub
 from rulemark.providers.base import MarketDataProvider
+from rulemark.refcard import build_card
+from rulemark.refdata import RefIndex
+from rulemark.refdata_fetch import RefDataLoader, RefDataUnavailable
 
 STATIC_DIR = Path(__file__).parent / "static"
 log = logging.getLogger("rulemark.app")
@@ -58,6 +61,20 @@ def _origin_allowed(ws: WebSocket) -> bool:
     return urlparse(origin).netloc == ws.headers.get("host")
 
 
+class RefDataSource(Protocol):
+    """Where the ticker card gets its reference lists (a RefDataLoader, or a fixed index)."""
+
+    def get(self) -> tuple[RefIndex, list[str]]: ...
+
+
+class _FixedSource:
+    def __init__(self, index: RefIndex) -> None:
+        self._index = index
+
+    def get(self) -> tuple[RefIndex, list[str]]:
+        return self._index, []
+
+
 def create_app(
     settings: Settings | None = None,
     provider: MarketDataProvider | None = None,
@@ -65,6 +82,7 @@ def create_app(
     names: dict[str, str] | None = None,
     index: str = DEMO_INDEX,
     demo: bool | None = None,
+    refdata: RefDataSource | None = None,
     flush_interval: float = 0.05,
 ) -> FastAPI:
     settings = settings or get_settings()
@@ -89,6 +107,16 @@ def create_app(
             await hub.stop()
 
     app = FastAPI(title=settings.app_display_name, lifespan=lifespan)
+    if refdata is None:
+        if is_demo:
+            # Demo and public build: the FICTIONAL file only. The real downloader is not
+            # even constructed (decisions.md #17).
+            from rulemark.demo_refdata import demo_index
+            refdata = _FixedSource(demo_index())
+        else:
+            ua = settings.sec_user_agent.get_secret_value() if settings.sec_user_agent else None
+            refdata = RefDataLoader(sec_user_agent=ua)  # downloads on the first card request
+    ref_source = refdata
     app.state.hub = hub
 
     def feed_or_404(symbol: str):
@@ -108,6 +136,18 @@ def create_app(
     @app.get("/api/symbols/{symbol}/explain")
     async def explain_metrics(symbol: str, user: CurrentUser):
         return hub.explain(feed_or_404(symbol))
+
+    @app.get("/api/ticker/{symbol}/card")
+    async def ticker_card(symbol: str, user: CurrentUser):
+        # The first call of the day may download the lists: keep that off the event loop.
+        try:
+            index, notes = await asyncio.to_thread(ref_source.get)
+        except RefDataUnavailable:
+            raise HTTPException(status_code=503, detail="reference lists not available yet") from None
+        try:
+            return build_card(index, symbol, notes)
+        except ValueError:
+            raise HTTPException(status_code=422, detail="not a ticker symbol") from None
 
     @app.websocket("/ws")
     async def ws_endpoint(ws: WebSocket, user: CurrentUser):

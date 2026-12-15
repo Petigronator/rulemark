@@ -23,6 +23,8 @@ const state = {
   dirty: new Set(),
   cells: new Map(), // symbol -> {tr, price, change, ...}
   metricEls: new Map(), // metric id -> {value, how}
+  card: null, // ticker ID card: {loading} | {error} | {data}; null = panel closed
+  cardSeq: 0, // the newest lookup wins if several are in flight
 };
 
 // ---------- text ----------
@@ -37,6 +39,7 @@ function applyI18n() {
   document.documentElement.lang = state.lang;
   document.documentElement.dir = state.lang === "he" ? "rtl" : "ltr";
   document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
+  document.getElementById("lookup-input").placeholder = t("lookup.placeholder");
   document.getElementById("lang-toggle").textContent = t("lang.switch_to");
   const index = state.status?.index ?? "";
   const beta = document.getElementById("col-beta");
@@ -306,6 +309,150 @@ function applyLive(u) {
   } catch { /* an update older than the newest bar; a history reload repairs it */ }
 }
 
+// ---------- ticker ID card (W7) ----------
+// Everything on the card is facts from the reference lists, shown the same way for every
+// ticker: no highlight, no default, no "did you mean". Names come from outside, so they go
+// in with textContent only, never as HTML.
+
+function el(tag, text, cls) {
+  const n = document.createElement(tag);
+  if (text != null) n.textContent = text;
+  if (cls) n.className = cls;
+  return n;
+}
+const ltr = (text) => { const b = document.createElement("bdi"); b.dir = "ltr"; b.textContent = text; return b; };
+
+async function openCard(raw) {
+  const symbol = raw.trim();
+  if (!symbol) return;
+  const seq = ++state.cardSeq;
+  state.card = { loading: symbol };
+  renderCard();
+  let next;
+  try {
+    const r = await fetch(`/api/ticker/${encodeURIComponent(symbol)}/card`);
+    if (r.ok) next = { data: await r.json() };
+    else next = { error: r.status === 422 ? "invalid" : r.status === 503 ? "unavailable" : "generic" };
+  } catch { next = { error: "generic" }; }
+  if (seq !== state.cardSeq) return; // the user looked up something else meanwhile
+  state.card = next;
+  renderCard();
+}
+
+function closeCard() {
+  state.cardSeq++;
+  state.card = null;
+  renderCard();
+}
+
+function fact(list, label, ...content) {
+  list.appendChild(el("dt", label));
+  const dd = el("dd");
+  dd.append(...content);
+  list.appendChild(dd);
+}
+
+// "-3x" must stay one left-to-right unit inside a Hebrew sentence (an isolate keeps the sign in front).
+const multipleText = (m) => `\u2066${m}x\u2069`;
+
+function leverageContent(lev) {
+  if (!lev) return [el("span", t("card.lev.none"))];
+  const kind = lev.leveraged && lev.inverse ? "both" : lev.inverse ? "inverse" : "leveraged";
+  const out = [el("span", t(`card.lev.${kind}`)), el("span", t("card.lev.reason", { matched: lev.matched }), "why")];
+  if (lev.multiple == null) out.push(el("span", t("card.lev.no_multiple"), "why"));
+  else if (lev.issuer) out.push(el("span", t("card.lev.multiple", { issuer: lev.issuer, multiple: multipleText(lev.multiple) }), "why"));
+  else out.push(el("span", t("card.lev.multiple_generic", { multiple: multipleText(lev.multiple) }), "why"));
+  return out;
+}
+
+function nameWithSymbol(row) {
+  const wrap = el("span");
+  wrap.append(ltr(row.symbol), document.createTextNode(" "), ltr(row.name));
+  return wrap;
+}
+
+function renderCard() {
+  const panel = document.getElementById("card-panel");
+  const body = document.getElementById("card-body");
+  body.replaceChildren();
+  panel.hidden = state.card == null;
+  if (state.card == null) return;
+  if (state.card.loading) { body.appendChild(el("p", t("card.loading"), "muted")); return; }
+  if (state.card.error) { body.appendChild(el("p", t(`card.error.${state.card.error}`), "muted")); return; }
+  const c = state.card.data;
+
+  const head = el("div", null, "card-head");
+  head.appendChild(el("span", c.symbol, "card-symbol"));
+  if (c.name) head.appendChild(el("span", c.name, "card-name")).dir = "auto";
+  body.appendChild(head);
+  for (const n of c.notes) body.appendChild(el("p", t(`card.note.${n}`), "card-note"));
+
+  if (!c.found) {
+    body.appendChild(el("p", t("card.not_found", { symbol: c.symbol })));
+  } else {
+    const facts = el("dl", null, "facts");
+    const name = el("span", c.name); name.dir = "auto";
+    fact(facts, t("card.field.name"), name);
+    fact(facts, t("card.field.exchange"), el("span", c.exchange ?? t("card.exchange.none")));
+    const a = c.asset_type;
+    fact(facts, t("card.field.type"), el("span", t(`card.type.${a.type}`)),
+      el("span", t(`card.basis.${a.basis}`, { word: a.matched ?? "" }), "why"));
+    fact(facts, t("card.field.leverage"), ...leverageContent(c.leverage));
+    fact(facts, t("card.field.class"), el("span", c.share_class ?? t("card.class.none")));
+    if (c.same_company.length === 0) {
+      fact(facts, t("card.field.same_company"), el("span", t("card.same.none")));
+    } else {
+      const ul = el("ul");
+      for (const s of c.same_company) {
+        const li = el("li");
+        li.append(nameWithSymbol(s), el("span", `${t(`card.type.short.${s.asset_type}`)}, ${t(`card.same.${s.basis}`)}`, "why"));
+        ul.appendChild(li);
+      }
+      fact(facts, t("card.field.same_company"), ul);
+    }
+    body.appendChild(facts);
+    if (c.test_issue) body.appendChild(el("p", t("card.test_issue"), "card-note"));
+  }
+
+  body.appendChild(el("h3", t("card.similar.title")));
+  body.appendChild(el("p", t("card.similar.note"), "card-note"));
+  if (c.similar.length === 0) {
+    body.appendChild(el("p", t("card.similar.none"), "muted"));
+  } else {
+    const wrap = el("div", null, "table-wrap similar-wrap");
+    const table = el("table", null, "similar");
+    const headRow = table.createTHead().insertRow();
+    for (const key of ["col.symbol", "card.col.name", "card.col.exchange", "card.col.type", "card.col.rules"]) {
+      headRow.appendChild(el("th", t(key)));
+    }
+    const tbody = table.createTBody();
+    for (const s of c.similar) { // already alphabetical from the server; same shape for every row
+      const tr = tbody.insertRow();
+      const symCell = tr.insertCell();
+      symCell.className = "sym-cell";
+      const open = el("button", s.symbol, "link-btn");
+      open.type = "button";
+      open.addEventListener("click", () => { document.getElementById("lookup-input").value = s.symbol; openCard(s.symbol); });
+      symCell.appendChild(open);
+      const nameCell = tr.insertCell();
+      nameCell.dir = "auto";
+      nameCell.textContent = s.name;
+      tr.insertCell().textContent = s.exchange ?? t("card.exchange.none");
+      tr.insertCell().textContent = t(`card.type.short.${s.asset_type}`);
+      const rules = tr.insertCell();
+      for (const r of s.rules) rules.appendChild(el("div", t(`card.rule.${r.id}`, r.params)));
+    }
+    wrap.appendChild(table);
+    body.appendChild(wrap);
+  }
+
+  const src = el("p", null, "card-source");
+  const parts = c.sources.map((s) => `${t(`card.source.${s.id}`)}${s.as_of ? `, ${t("card.asof", { date: s.as_of })}` : ""}`);
+  src.textContent = `${t("card.source")}: ${parts.join("; ")}`;
+  body.appendChild(src);
+  body.appendChild(el("p", t("card.disclaimer"), "card-source"));
+}
+
 // ---------- selection, language ----------
 
 function select(symbol) {
@@ -325,6 +472,7 @@ function setLang(lang) {
   applyI18n();
   buildTable();
   buildMetrics();
+  renderCard();
 }
 
 // ---------- footer and connection status ----------
@@ -413,6 +561,11 @@ async function main() {
     applyI18n();
     loadHistory();
   }));
+  document.getElementById("lookup").addEventListener("submit", (e) => {
+    e.preventDefault();
+    openCard(document.getElementById("lookup-input").value);
+  });
+  document.getElementById("card-close").addEventListener("click", closeCard);
   applyI18n();
   initChart();
 

@@ -240,7 +240,8 @@ def test_share_classes_and_other_tickers_of_the_same_company(index, nasdaq_only)
     assert goog["share_class"] == "Class C"
     assert [c["symbol"] for c in goog["same_company"]] == ["GOOGL"]
     assert goog["same_company"][0]["basis"] == "sec_cik"
-    assert hit(goog, "GOOGL") is None  # listed once, in its own section, not again as "similar"
+    # a share class is also a spelling neighbour, so it may appear in both sections
+    assert rule_ids(hit(goog, "GOOGL")) == ["contained_in"]
     # Nasdaq files alone (no CIK): the cleaned company name still groups BRK.A / BRK.B
     brk = build_card(nasdaq_only, "BRK.A")
     assert [(c["symbol"], c["basis"]) for c in brk["same_company"]] == [("BRK.B", "company_name")]

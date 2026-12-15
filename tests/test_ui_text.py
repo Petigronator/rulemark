@@ -119,3 +119,68 @@ def test_the_chart_attribution_logo_stays_on():
     js = (STATIC / "app.js").read_text(encoding="utf-8")
     assert "attributionLogo: true" in js
     assert "attributionLogo: false" not in js
+
+
+# ---------- the ticker ID card (W7) ----------
+
+CARD_KEYS = sorted(k for k in DICT["en"] if k.startswith(("card.", "lookup.")))
+# Values for the {placeholders} so the sentences the user really reads are scanned too.
+SAMPLE = {"symbol": "ARVO", "word": "Zoom", "matched": "UltraPro Short", "issuer": "ProShares",
+          "multiple": "-3", "date": "2026-12-14"}
+
+
+def _filled(text: str) -> str:
+    return re.sub(r"\{(\w+)\}", lambda m: SAMPLE.get(m.group(1), "x"), text)
+
+
+def test_card_templates_are_found_and_free_of_banned_words_in_both_languages():
+    assert len(CARD_KEYS) > 60  # the scan really covers the card
+    bad = {(lang, k): find_banned(_filled(DICT[lang][k])) for lang in DICT for k in CARD_KEYS
+           if find_banned(_filled(DICT[lang][k]))}
+    assert not bad, bad
+
+
+def test_the_similar_tickers_title_is_exact():
+    assert DICT["en"]["card.similar.title"] == "Similar tickers (for identification only)"
+    assert "did you mean" not in " ".join(DICT["en"][k].lower() for k in CARD_KEYS)
+    assert "לזיהוי בלבד" in DICT["he"]["card.similar.title"]
+
+
+def test_every_id_the_card_can_send_has_text_in_both_languages():
+    from rulemark.refcard import ASSET_BASES, ASSET_TYPES, RULE_IDS, SAME_COMPANY_BASES
+    from rulemark.refdata_fetch import NOTE_IDS
+    keys = ([f"card.rule.{i}" for i in RULE_IDS]
+            + [f"card.type.{i}" for i in ASSET_TYPES] + [f"card.type.short.{i}" for i in ASSET_TYPES]
+            + [f"card.basis.{i}" for i in ASSET_BASES] + [f"card.same.{i}" for i in SAME_COMPANY_BASES]
+            + [f"card.note.{i}" for i in NOTE_IDS]
+            + [f"card.source.{i}" for i in ("nasdaq_trader", "sec_company_tickers", "demo_reference")])
+    for lang in DICT:
+        assert [k for k in keys if k not in DICT[lang]] == [], lang
+
+
+def test_the_ids_in_real_cards_are_all_known_ids():
+    """A new rule added in code but not listed (and so not translated) fails here."""
+    import refdata_fixtures as fx
+
+    from rulemark.demo_refdata import demo_index
+    from rulemark.refcard import ASSET_BASES, ASSET_TYPES, RULE_IDS, build_card
+    from rulemark.refdata import (
+        RefIndex,
+        parse_nasdaqlisted,
+        parse_otherlisted,
+        parse_sec_tickers,
+    )
+    real_shape = RefIndex.build(nasdaq=parse_nasdaqlisted(fx.NASDAQ), other=parse_otherlisted(fx.OTHER),
+                                sec=parse_sec_tickers(fx.SEC))
+    seen_rules, seen_types, seen_bases = set(), set(), set()
+    for index in (demo_index(), real_shape):
+        for sym in list(index.by_symbol) + ["ZOOM", "FJORD", "AAPK", "HVT"]:
+            card = build_card(index, sym)
+            for row in card["similar"]:
+                seen_rules |= {r["id"] for r in row["rules"]}
+                seen_types.add(row["asset_type"])
+            if card["asset_type"]:
+                seen_types.add(card["asset_type"]["type"])
+                seen_bases.add(card["asset_type"]["basis"])
+    assert seen_rules <= set(RULE_IDS) and seen_types <= set(ASSET_TYPES) and seen_bases <= set(ASSET_BASES)
+    assert seen_rules == set(RULE_IDS)  # and every rule was really exercised

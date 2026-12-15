@@ -192,4 +192,7 @@ class RefIndex:
             sources.append({"id": "nasdaq_trader", "as_of": as_of.isoformat() if as_of else ""})
         if sec is not None:
             sources.append({"id": "sec_company_tickers", "as_of": sec_as_of.isoformat() if sec_as_of else ""})
+        if demo:  # one honest source line for the fictional file, not "Nasdaq Trader"
+            as_of = min((p.as_of for p in (nasdaq, other) if p and p.as_of), default=None)
+            sources = [{"id": "demo_reference", "as_of": as_of.isoformat() if as_of else ""}]
         return cls(merged.values(), sources, demo=demo)

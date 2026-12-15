@@ -12,17 +12,23 @@ import sys
 from pathlib import Path, PurePosixPath
 
 REQUIRED = ("Rulemark.exe", "THIRD_PARTY_LICENSES.txt", "_internal/rulemark/static/index.html")
-FORBIDDEN_DIRS = {"tests", "test", "fixtures", "data", "yfinance", "telegram", "curl_cffi",
+FORBIDDEN_DIRS = {"tests", "test", "fixtures", "data", "refdata", "yfinance", "telegram", "curl_cffi",
                   "pytest", "_pytest"}
 FORBIDDEN_SUFFIXES = {".sqlite", ".sqlite3", ".db", ".csv", ".parquet", ".feather", ".pkl"}
 SECRET_NAMES = ("ALPACA_API_KEY", "ALPACA_API_SECRET", "FINNHUB_API_KEY",
-                "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "APP_ACCESS_TOKEN")
+                "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "APP_ACCESS_TOKEN", "SEC_USER_AGENT")
 # NAME=value with a non-empty value. An empty placeholder (as in .env.example) is fine.
 ASSIGNMENT = re.compile(
     rb"(?:" + "|".join(SECRET_NAMES).encode() + rb")\s*=\s*[^\s\"'=]{4,}", re.IGNORECASE
 )
 TELEGRAM_TOKEN = re.compile(rb"\b\d{8,10}:[A-Za-z0-9_-]{35}\b")
-SECRETISH_KEY = re.compile(r"KEY|SECRET|TOKEN|PASSWORD|CHAT_ID", re.IGNORECASE)
+SECRETISH_KEY = re.compile(r"KEY|SECRET|TOKEN|PASSWORD|CHAT_ID|USER_AGENT", re.IGNORECASE)
+# Real reference lists (Nasdaq Trader, SEC) hold no secret, and their licence terms are not
+# cleared for redistribution. Besides the allowlist (which already refuses their file names)
+# the CONTENT is checked, so a list saved under an allowed name such as app.js is found too.
+# Compiled code is skipped: the fictional demo list lives inside the exe, compressed.
+REFERENCE_SIGNATURES = (b"Symbol|Security Name|", b'"cik_str"', b"File Creation Time:")
+BINARY_SUFFIXES = {".exe", ".pyd", ".dll", ".zip", ".png", ".jar"}
 
 
 # ---- ALLOWLIST: a file may ship only if a rule here says so. Anything else fails. ----
@@ -112,6 +118,8 @@ def scan(bundle: Path, env_file: Path | None = None) -> list[str]:
             problems.append(f"secret assignment (NAME=value) in: {rel}")
         if TELEGRAM_TOKEN.search(content):
             problems.append(f"Telegram-token-shaped string in: {rel}")
+        if path.suffix.lower() not in BINARY_SUFFIXES and any(sig in content for sig in REFERENCE_SIGNATURES):
+            problems.append(f"reference list content (ticker data) in: {rel}")
         if any(v in content for v in real_values):
             problems.append(f"a value from your local .env is inside: {rel}")
     return problems

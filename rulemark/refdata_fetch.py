@@ -46,6 +46,9 @@ GENERIC_USER_AGENT = "Rulemark-personal-use/0.1"
 
 Fetch = Callable[[str, dict], bytes]
 
+# Ids of the notes the card can show (words live in i18n.json).
+NOTE_IDS = ("sec_skipped_no_user_agent", "download_failed_used_older_copy", "download_failed")
+
 
 class RefDataUnavailable(RuntimeError):
     """No Nasdaq list at all: neither downloaded nor cached."""
