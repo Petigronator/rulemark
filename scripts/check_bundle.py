@@ -30,6 +30,8 @@ SECRETISH_KEY = re.compile(r"KEY|SECRET|TOKEN|PASSWORD|CHAT_ID|USER_AGENT", re.I
 # the CONTENT is checked, so a list saved under an allowed name such as app.js is found too.
 # Compiled code is skipped: the fictional demo list lives inside the exe, compressed.
 REFERENCE_SIGNATURES = (b"Symbol|Security Name|", b'"cik_str"', b"File Creation Time:")
+# Part of Windows 10 and 11. In a bundle they come from some other program on the build PC.
+WINDOWS_LIBRARY = re.compile(r"(?:api-ms-win-.*|ucrtbase)\.dll$", re.IGNORECASE)
 BINARY_SUFFIXES = {".exe", ".pyd", ".dll", ".zip", ".png", ".jar"}
 
 
@@ -111,6 +113,8 @@ def scan(bundle: Path, env_file: Path | None = None) -> list[str]:
             continue
         if not on_allowlist(rel):
             problems.append(f"not on the allowlist: {rel}")
+        if WINDOWS_LIBRARY.match(path.name):
+            problems.append(f"Windows system library copied from this PC: {rel}")
         if is_env_file(path.name):
             problems.append(f"env file in bundle: {rel}")
         if path.suffix.lower() in FORBIDDEN_SUFFIXES:

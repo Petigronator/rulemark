@@ -5,6 +5,10 @@ $ErrorActionPreference = "Stop"
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $py = ".venv\Scripts\python.exe"
 
+# PyInstaller searches PATH for libraries. Keep only Windows itself, so that nothing from
+# another program on this PC (it once took 41 files from Java) ends up in the download.
+$env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+
 function Step($name, [scriptblock]$cmd) {
     Write-Host "`n=== $name ===" -ForegroundColor Cyan
     & $cmd

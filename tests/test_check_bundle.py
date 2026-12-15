@@ -183,3 +183,10 @@ def test_the_signatures_match_the_file_formats_we_parse():
     as text, the check would say so. The signatures must match the formats the parsers read."""
     from rulemark import demo_refdata
     assert any(sig in demo_refdata.NASDAQ_LISTED.encode() for sig in check_bundle.REFERENCE_SIGNATURES)
+
+
+@pytest.mark.parametrize("name", ["api-ms-win-core-file-l1-1-0.dll", "ucrtbase.dll"])
+def test_windows_system_libraries_copied_from_another_program_are_caught(good, name):
+    """On 2026-12-15 PyInstaller copied 41 of these from a Java install that was on the PATH."""
+    (good / "_internal" / name).write_bytes(b"MZ")
+    assert any("Windows system library" in p for p in check_bundle.scan(good))
