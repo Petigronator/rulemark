@@ -170,7 +170,7 @@ def test_windowed_build_has_no_stdout_and_logging_still_works(tmp_path, monkeypa
 
 def test_version_is_single_sourced():
     import rulemark
-    assert rulemark.__version__ == "0.1.0"
+    assert rulemark.__version__ == "0.2.0"
     assert rulemark.__version__ in desktop.window_title()
     assert "synthetic" in desktop.window_title().lower()
 

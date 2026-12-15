@@ -37,6 +37,7 @@ mistake out for good (see [Testing](#testing)).
 | Insight engine: a fixed catalogue of factual insights, each showing its formula and inputs | Planned |
 | Browser demo on simulated data: live watchlist, live candlestick chart, metrics with "how is this calculated?", Hebrew (RTL) and English; PWA manifest and icons included (installing it in a browser is not yet verified) | Done (demo) |
 | Windows desktop app (download, unzip, double-click; demo data only) | Done (see [Download](#download-the-windows-demo)) |
+| Ticker ID card: full name, exchange, asset type, leverage wording and similar tickers, each with the rule that matched, to catch a wrong-ticker mistake. Fictional list in the demo; Nasdaq Trader and SEC lists in personal mode | Done |
 | Phone install | Planned |
 | The user's own rules and alerts to Telegram, with a "why I set this rule" note | Planned |
 | Multi-user SaaS: per-user watchlists, rules and alerts | Planned |
@@ -104,13 +105,13 @@ By default the server only listens on `127.0.0.1`, so it is reachable from your 
 A ready-to-run Windows build of the demo. No Python and no installer; it only shows the
 **simulated** market (fictional tickers, invented prices), never real data.
 
-1. Download `Rulemark-0.1.0-win-x64.zip` from the [Releases](../../releases) page.
+1. Download `Rulemark-0.2.0-win-x64.zip` from the [Releases](../../releases) page.
 2. Right-click the zip, choose **Extract All**, and open the extracted folder. Do not run it from inside the zip.
 3. Double-click **`Rulemark.exe`**. A window opens in a few seconds.
 4. **Windows SmartScreen warning ("Windows protected your PC"):** the app is not
    code-signed (certificates cost money; this is a free open-source demo), so Windows warns
    about every new unsigned program. Click **More info**, then **Run anyway**. You can check
-   that your download is the published one first: `Get-FileHash .\Rulemark-0.1.0-win-x64.zip`
+   that your download is the published one first: `Get-FileHash .\Rulemark-0.2.0-win-x64.zip`
    in PowerShell must match the line in `SHA256SUMS.txt` on the release page.
 5. To remove it: delete the folder, and `%LOCALAPPDATA%\Rulemark` (log file and window cache).
 
