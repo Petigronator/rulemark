@@ -38,6 +38,7 @@ mistake out for good (see [Testing](#testing)).
 | Browser demo on simulated data: live watchlist, live candlestick chart, metrics with "how is this calculated?", Hebrew (RTL) and English; PWA manifest and icons included (installing it in a browser is not yet verified) | Done (demo) |
 | Windows desktop app (download, unzip, double-click; demo data only) | Done (see [Download](#download-the-windows-demo)) |
 | Ticker ID card: full name, exchange, asset type, leverage wording and similar tickers, each with the rule that matched, to catch a wrong-ticker mistake. Fictional list in the demo; Nasdaq Trader and SEC lists in personal mode | Done |
+| Message to yourself: set a price level, write why, and the message is waiting when the price gets there, read aloud by a synthetic voice if you like. Nothing is suggested; everything stays on your PC | Done (in the code, next release) |
 | Phone install | Planned |
 | The user's own rules and alerts to Telegram, with a "why I set this rule" note | Planned |
 | Multi-user SaaS: per-user watchlists, rules and alerts | Planned |
@@ -50,7 +51,9 @@ mistake out for good (see [Testing](#testing)).
 | Market state | `rulemark/market_state.py`, `rulemark/bars.py` | Daily history plus today's open, high, low and last; 1-minute bars built from ticks; out-of-order ticks rejected and counted |
 | Metrics | `rulemark/metrics.py`, `rulemark/metrics_engine.py` | Pure, tested functions; the engine returns `None` rather than `NaN` whenever a value cannot be computed honestly |
 | Demo market | `rulemark/demo.py` | Fictional companies and index, seeded and endless: every simulated day continues where the last one ended |
-| Server | `rulemark/app.py`, `rulemark/hub.py`, `rulemark/explain.py` | FastAPI: REST for the first picture, one websocket for live updates (coalesced to at most 20 per symbol per second), and the numbers behind every metric. One `get_current_user()` is the single sign-in swap point for the later SaaS |
+| Server | `rulemark/app.py`, `rulemark/hub.py`, `rulemark/explain.py` | FastAPI: REST for the first picture, one websocket for live updates (coalesced to at most 20 per symbol per second), and the numbers behind every metric. One `get_current_user()` (`rulemark/users.py`) is the single sign-in swap point for the later SaaS |
+| Your own levels | `rulemark/rules.py` | Levels and messages in one SQLite file on this PC; every trade is checked; deleted messages are overwritten, not only unlinked. Routes in `rulemark/rules_api.py` |
+| AI voice (optional) | `rulemark/speech.py` | Reads English messages aloud with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), made on this PC. Needs `requirements-voice.txt` and two model files; without them the Windows voices are used. Not in the download, because espeak-ng and phonemizer are GPL-3.0 |
 | Front end | `rulemark/static/` | Plain HTML, CSS and JavaScript, no build step. English and Hebrew strings live in one `i18n.json` |
 | Desktop | `rulemark/desktop.py`, `packaging/`, `scripts/` | The same server in a native window (pywebview). Free port, clean shutdown, one instance at a time; locked to the simulated market |
 | Config | `rulemark/config.py` | Settings from environment variables via pydantic-settings; secrets stay in a git-ignored `.env` |
@@ -61,7 +64,7 @@ Planned on top: SQLite moving to Postgres through SQLAlchemy, and every table ke
 ## Testing
 
 ```
-359 passed · ruff clean · GitHub Actions on every push
+397 passed · ruff clean · GitHub Actions on every push
 ```
 
 - **Test-first:** every module was written against failing tests first.
@@ -113,7 +116,7 @@ A ready-to-run Windows build of the demo. No Python and no installer; it only sh
    about every new unsigned program. Click **More info**, then **Run anyway**. You can check
    that your download is the published one first: `Get-FileHash .\Rulemark-0.2.0-win-x64.zip`
    in PowerShell must match the line in `SHA256SUMS.txt` on the release page.
-5. To remove it: delete the folder, and `%LOCALAPPDATA%\Rulemark` (log file and window cache).
+5. To remove it: delete the folder, and `%LOCALAPPDATA%\Rulemark` (log file, window cache and, from the next release, your saved levels and messages).
 
 Needs Windows 10 or 11 (64-bit) and the Microsoft Edge WebView2 Runtime, which is already
 part of Windows 11 and most Windows 10 PCs. If it is missing, Rulemark says so and links to

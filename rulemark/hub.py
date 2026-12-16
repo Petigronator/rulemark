@@ -19,6 +19,7 @@ from rulemark.explain import explain
 from rulemark.market_state import MarketState
 from rulemark.metrics_engine import Metrics, MetricsEngine
 from rulemark.providers.base import Bar, MarketDataProvider, Tick
+from rulemark.rules import RuleBook
 
 log = logging.getLogger("rulemark.hub")
 NY = ZoneInfo("America/New_York")
@@ -76,11 +77,13 @@ class Hub:
         engine: MetricsEngine | None = None,
         flush_interval: float = 0.05,
         speed: float | None = None,
+        rules: RuleBook | None = None,
     ) -> None:
         self.provider = provider
         self.index = index
         self.demo = demo
         self.speed = speed
+        self.rules = rules
         self.engine = engine or MetricsEngine()
         self.flush_interval = flush_interval
         self.names = names
@@ -151,6 +154,11 @@ class Hub:
             feed.finished.append(finished)
         feed.dirty = True
         feed.last_tick = tick
+        if self.rules is not None:
+            # Every trade is checked, not only the coalesced updates, so no touch is missed.
+            # One local user today: with more users this must go to the rule's owner only.
+            for rule in self.rules.on_price(tick.symbol, tick.price, chart_time(tick.ts)):
+                self._broadcast(json.dumps({"type": "rule_reached", "rule": rule}))
 
     @staticmethod
     def _fold_day(feed: Feed, last_candle: Bar | None) -> None:

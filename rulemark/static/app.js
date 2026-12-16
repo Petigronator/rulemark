@@ -48,7 +48,7 @@ function applyI18n() {
   document.getElementById("chart-title").textContent = selectedRow()
     ? t("chart.title", { symbol: state.selected, name: selectedRow().name }) : t("chart.loading");
   document.getElementById("metrics-title").textContent = t("metrics.title", { symbol: state.selected ?? "" });
-  document.querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === state.view));
+  document.querySelectorAll(".seg-btn[data-view]").forEach((b) => b.classList.toggle("active", b.dataset.view === state.view));
   renderSourceLabel();
 }
 
@@ -463,6 +463,7 @@ function select(symbol) {
   state.explain = null;
   markSelected();
   applyI18n();
+  renderForm(); // the level field names the selected symbol
   buildMetrics();
   loadHistory();
   refreshExplain();
@@ -475,6 +476,7 @@ function setLang(lang) {
   buildTable();
   buildMetrics();
   renderCard();
+  rulesLanguageChanged();
 }
 
 // ---------- footer and connection status ----------
@@ -524,6 +526,9 @@ function onMessage(msg) {
     // After a RE-connect the chart may have missed bars; the first snapshot needs no reload.
     if (state.selected && state.seenSnapshot) loadHistory();
     state.seenSnapshot = true;
+    loadRules(); // also catches a level that was reached while the page was disconnected
+  } else if (msg.type === "rule_reached") {
+    ruleReached(msg.rule);
   } else if (msg.type === "update") {
     for (const u of msg.updates) {
       state.rows.set(u.symbol, u);
@@ -558,7 +563,7 @@ function connect() {
 async function main() {
   state.dict = await (await fetch("/i18n.json")).json();
   document.getElementById("lang-toggle").addEventListener("click", () => setLang(state.lang === "en" ? "he" : "en"));
-  document.querySelectorAll(".seg-btn").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll(".seg-btn[data-view]").forEach((b) => b.addEventListener("click", () => {
     state.view = b.dataset.view;
     applyI18n();
     loadHistory();
@@ -568,6 +573,7 @@ async function main() {
     openCard(document.getElementById("lookup-input").value);
   });
   document.getElementById("card-close").addEventListener("click", closeCard);
+  initRules();
   applyI18n();
   initChart();
 

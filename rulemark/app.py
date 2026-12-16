@@ -8,15 +8,14 @@ import contextlib
 import json
 import logging
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
-from typing import Annotated, Protocol
+from typing import Protocol
 from urllib.parse import urlparse
 
-from fastapi import Depends, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
-from starlette.requests import HTTPConnection
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from rulemark.config import Settings, get_settings
 from rulemark.demo import DEMO_INDEX, DEMO_NAMES, DemoProvider
@@ -24,27 +23,13 @@ from rulemark.hub import Hub
 from rulemark.providers.base import MarketDataProvider
 from rulemark.refcard import build_card
 from rulemark.refdata import RefDataUnavailable, RefIndex
+from rulemark.rules import RuleBook
+from rulemark.rules_api import rules_router, speech_router
+from rulemark.speech import Speaker
+from rulemark.users import CurrentUser
 
 STATIC_DIR = Path(__file__).parent / "static"
 log = logging.getLogger("rulemark.app")
-
-
-@dataclass(frozen=True)
-class User:
-    id: str
-    name: str
-
-
-def get_current_user(conn: HTTPConnection) -> User:
-    """The one place that decides who is calling (plan 3c).
-
-    Today there is a single local user. Real sign-in for the SaaS version replaces
-    only this function; every route already depends on it.
-    """
-    return User(id="local", name="Local user")
-
-
-CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
 def _origin_allowed(ws: WebSocket) -> bool:
@@ -58,6 +43,15 @@ def _origin_allowed(ws: WebSocket) -> bool:
     if origin is None:
         return True
     return urlparse(origin).netloc == ws.headers.get("host")
+
+
+def this_pc_only(app: FastAPI) -> None:
+    """Answer only requests addressed to this PC.
+
+    Without it, a website could point its own address at 127.0.0.1 (DNS rebinding) and read
+    the user's private messages. Used whenever the server listens on this PC only.
+    """
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
 
 
 class RefDataSource(Protocol):
@@ -74,6 +68,18 @@ class _FixedSource:
         return self._index, []
 
 
+def _default_refdata(settings: Settings, is_demo: bool) -> RefDataSource:
+    if is_demo:
+        # Demo and public build: the FICTIONAL file only. The real downloader is not
+        # even constructed (decisions.md #17).
+        from rulemark.demo_refdata import demo_index
+        return _FixedSource(demo_index())
+    # Imported only here: the public build leaves the downloader out (rulemark.spec).
+    from rulemark.refdata_fetch import RefDataLoader
+    ua = settings.sec_user_agent.get_secret_value() if settings.sec_user_agent else None
+    return RefDataLoader(sec_user_agent=ua)  # downloads on the first card request
+
+
 def create_app(
     settings: Settings | None = None,
     provider: MarketDataProvider | None = None,
@@ -83,6 +89,8 @@ def create_app(
     demo: bool | None = None,
     refdata: RefDataSource | None = None,
     flush_interval: float = 0.05,
+    rules: RuleBook | None = None,
+    speaker: Speaker | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     is_demo = provider is None if demo is None else demo
@@ -90,10 +98,12 @@ def create_app(
         provider = DemoProvider(
             seed=settings.demo_seed, speed=settings.demo_speed, warmup_minutes=45
         )
+    rules = rules or RuleBook()  # no file given: kept in memory only
     hub = Hub(
         provider, names or DEMO_NAMES, index, demo=is_demo,
         flush_interval=flush_interval,
         speed=getattr(provider, "speed", None),
+        rules=rules,
     )
 
     @asynccontextmanager
@@ -104,20 +114,12 @@ def create_app(
             yield
         finally:
             await hub.stop()
+            rules.close()
+            if speaker:
+                speaker.release()
 
     app = FastAPI(title=settings.app_display_name, lifespan=lifespan)
-    if refdata is None:
-        if is_demo:
-            # Demo and public build: the FICTIONAL file only. The real downloader is not
-            # even constructed (decisions.md #17).
-            from rulemark.demo_refdata import demo_index
-            refdata = _FixedSource(demo_index())
-        else:
-            # Imported only here: the public build leaves the downloader out (rulemark.spec).
-            from rulemark.refdata_fetch import RefDataLoader
-            ua = settings.sec_user_agent.get_secret_value() if settings.sec_user_agent else None
-            refdata = RefDataLoader(sec_user_agent=ua)  # downloads on the first card request
-    ref_source = refdata
+    ref_source = refdata or _default_refdata(settings, is_demo)
     app.state.hub = hub
 
     def feed_or_404(symbol: str):
@@ -149,6 +151,9 @@ def create_app(
             return await asyncio.to_thread(build_card, index, symbol, notes)  # scans ~16,000 names
         except ValueError:
             raise HTTPException(status_code=422, detail="not a ticker symbol") from None
+
+    app.include_router(rules_router(rules, feed_or_404))
+    app.include_router(speech_router(speaker))
 
     @app.websocket("/ws")
     async def ws_endpoint(ws: WebSocket, user: CurrentUser):

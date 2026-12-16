@@ -13,7 +13,8 @@ from pathlib import Path, PurePosixPath
 
 REQUIRED = ("Rulemark.exe", "THIRD_PARTY_LICENSES.txt", "_internal/rulemark/static/index.html")
 FORBIDDEN_DIRS = {"tests", "test", "fixtures", "data", "refdata", "yfinance", "telegram", "curl_cffi",
-                  "pytest", "_pytest"}
+                  "pytest", "_pytest",
+                  "kokoro_onnx", "phonemizer", "espeakng_loader", "onnxruntime"}  # GPL parts and what pulls them in
 FORBIDDEN_SUFFIXES = {".sqlite", ".sqlite3", ".db", ".csv", ".parquet", ".feather", ".pkl"}
 SECRET_NAMES = ("ALPACA_API_KEY", "ALPACA_API_SECRET", "FINNHUB_API_KEY",
                 "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "APP_ACCESS_TOKEN", "SEC_USER_AGENT")

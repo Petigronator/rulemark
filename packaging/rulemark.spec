@@ -42,6 +42,9 @@ a = Analysis(
               "PyQt5", "PyQt6", "PySide2", "PySide6", "tkinter", "IPython", "matplotlib",
               # the real-list downloader is personal mode only, so it and its web client stay out
               "rulemark.refdata_fetch", "httpx", "httpcore", "certifi",
+              # AI voice: phonemizer and espeak-ng are GPL-3.0, the download is MIT (decision 34)
+              "kokoro_onnx", "phonemizer", "espeakng_loader", "onnxruntime", "joblib", "cloudpickle",
+              "dlinfo", "flatbuffers",
               # pandas imports these only for features the demo never uses (SQL, HTML tables)
               "sqlalchemy", "lxml", "bs4", "soupsieve", "setuptools", "_distutils_hack"],
     # NOT excluded on purpose: opentelemetry (FastAPI imports it at start-up; the

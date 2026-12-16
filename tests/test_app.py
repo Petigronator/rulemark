@@ -7,10 +7,11 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from rulemark.app import create_app, get_current_user
+from rulemark.app import create_app
 from rulemark.config import Settings
 from rulemark.demo import DEMO_INDEX, DEMO_NAMES, DEMO_SYMBOLS, DemoProvider
 from rulemark.hub import Hub
+from rulemark.users import get_current_user
 
 METRIC_KEYS = {"vol", "max_drawdown", "intraday_drawdown", "intraday_max_drawdown",
                "beta", "atr", "atr_pct"}
@@ -88,7 +89,8 @@ def test_every_api_route_goes_through_get_current_user():
 
     app.dependency_overrides[get_current_user] = nobody
     with TestClient(app) as c:
-        for path in ("/api/symbols", "/api/symbols/ARVO/history", "/api/symbols/ARVO/explain"):
+        for path in ("/api/symbols", "/api/symbols/ARVO/history", "/api/symbols/ARVO/explain",
+                     "/api/ticker/ARVO/card", "/api/rules", "/api/speech"):
             assert c.get(path).status_code == 401, path
         with pytest.raises(WebSocketDisconnect), c.websocket_connect("/ws"):
             pass

@@ -16,6 +16,7 @@ import ctypes
 import logging
 import os
 import socket
+import sqlite3
 import sys
 import tempfile
 import threading
@@ -26,9 +27,11 @@ from pathlib import Path
 import uvicorn
 
 import rulemark
-from rulemark.app import create_app
+from rulemark.app import create_app, this_pc_only
 from rulemark.config import Settings
 from rulemark.demo import DemoProvider
+from rulemark.rules import RuleBook
+from rulemark.speech import Speaker
 
 log = logging.getLogger("rulemark.desktop")
 
@@ -104,12 +107,16 @@ def load_settings() -> Settings:
     return Settings(_env_file=None)
 
 
-def build_demo_app():
+def build_demo_app(rules_file: Path | None = None):
+    """rules_file keeps the user's own levels and messages; without it they are not saved."""
     settings = load_settings()
     provider = DemoProvider(
         seed=settings.demo_seed, speed=settings.demo_speed, warmup_minutes=45
     )
-    return create_app(settings, provider, demo=True)
+    app = create_app(settings, provider, demo=True, rules=RuleBook(rules_file),
+                     speaker=Speaker())  # in the download it reports "not available"
+    this_pc_only(app)
+    return app
 
 
 # ---------- server thread ----------
@@ -315,7 +322,13 @@ def main() -> int:
         return 1
 
     try:
-        running = start_server(build_demo_app())
+        rules_file = _local_appdata() / "rulemark.sqlite"
+        running = start_server(build_demo_app(rules_file))
+    except sqlite3.Error:
+        log.exception("cannot open the saved levels")
+        show_message(f"Rulemark could not open your saved levels and messages:\n{rules_file}\n"
+                     "Rename or delete that file, then start Rulemark again.", error=True)
+        return 1
     except ServerStartError as exc:
         log.exception("server failed to start")
         show_message(f"Rulemark could not start its local server ({exc}).\n"
