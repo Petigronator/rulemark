@@ -38,7 +38,7 @@ mistake out for good (see [Testing](#testing)).
 | Browser demo on simulated data: live watchlist, live candlestick chart, metrics with "how is this calculated?", Hebrew (RTL) and English; PWA manifest and icons included (installing it in a browser is not yet verified) | Done (demo) |
 | Windows desktop app (download, unzip, double-click; demo data only) | Done (see [Download](#download-the-windows-demo)) |
 | Ticker ID card: full name, exchange, asset type, leverage wording and similar tickers, each with the rule that matched, to catch a wrong-ticker mistake. Fictional list in the demo; Nasdaq Trader and SEC lists in personal mode | Done |
-| Message to yourself: set a price level, record your voice or write why, and the message is waiting when the price gets there. Nothing is suggested; everything stays on your PC | Done (in the code, next release) |
+| Message to yourself: set a price level, write why, and the message is waiting when the price gets there, read aloud by a synthetic voice if you like. Nothing is suggested; everything stays on your PC | Done (in the code, next release) |
 | Phone install | Planned |
 | The user's own rules and alerts to Telegram, with a "why I set this rule" note | Planned |
 | Multi-user SaaS: per-user watchlists, rules and alerts | Planned |

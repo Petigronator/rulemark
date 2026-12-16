@@ -4,6 +4,7 @@
    suggested, and it appears only because the price reached the user's own level.
    Loaded before app.js; uses its helpers (t, el, ltr, num, state) at run time only. */
 
+const OWN_VOICE = false; // recording your own voice is switched off for now: messages are typed and read by a synthetic voice
 const MAX_SECONDS = 60; // a recording stops by itself
 
 const mine = {
@@ -171,9 +172,11 @@ function renderForm() {
   const rec = document.getElementById("rule-record");
   rec.textContent = recording ? t("rules.stop_recording", { s: recordedSeconds(), max: MAX_SECONDS })
     : t(mine.draft ? "rules.record_again" : "rules.record");
+  rec.hidden = !OWN_VOICE;
   rec.disabled = mine.asking || mine.saving;
   rec.classList.toggle("recording", recording);
   for (const id of ["rule-listen", "rule-discard"]) document.getElementById(id).hidden = recording || !mine.draft;
+  document.getElementById("rule-preview").disabled = recording || !document.getElementById("rule-note").value.trim();
   document.getElementById("rule-save").disabled = recording || mine.asking || mine.saving;
   const line = document.getElementById("rule-status");
   const text = mine.note ? t(mine.note) : "";
@@ -236,6 +239,11 @@ function renderRules() {
   document.getElementById("reached-panel").hidden = waiting.length === 0;
 }
 
+/* Hear the typed message before saving it. */
+function previewNote() {
+  say(readAloud(document.getElementById("rule-note").value) ? null : "rules.error.voice");
+}
+
 function hearExample() {
   const text = t("rules.example_text");
   const line = document.getElementById("rule-example-text");
@@ -246,6 +254,8 @@ function hearExample() {
 
 function initRules() {
   document.getElementById("rule-form").addEventListener("submit", saveRule);
+  document.getElementById("rule-note").addEventListener("input", renderForm);
+  document.getElementById("rule-preview").addEventListener("click", previewNote);
   document.getElementById("rule-record").addEventListener("click", () => (mine.recorder ? mine.recorder.stop() : startRecording()));
   document.getElementById("rule-listen").addEventListener("click", () => playUrl(URL.createObjectURL(mine.draft)));
   document.getElementById("rule-discard").addEventListener("click", () => { stopSound(); mine.draft = null; say(null); });
