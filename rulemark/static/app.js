@@ -48,7 +48,7 @@ function applyI18n() {
   document.getElementById("chart-title").textContent = selectedRow()
     ? t("chart.title", { symbol: state.selected, name: selectedRow().name }) : t("chart.loading");
   document.getElementById("metrics-title").textContent = t("metrics.title", { symbol: state.selected ?? "" });
-  document.querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === state.view));
+  document.querySelectorAll(".seg-btn[data-view]").forEach((b) => b.classList.toggle("active", b.dataset.view === state.view));
   renderSourceLabel();
 }
 
@@ -564,7 +564,7 @@ function connect() {
 async function main() {
   state.dict = await (await fetch("/i18n.json")).json();
   document.getElementById("lang-toggle").addEventListener("click", () => setLang(state.lang === "en" ? "he" : "en"));
-  document.querySelectorAll(".seg-btn").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll(".seg-btn[data-view]").forEach((b) => b.addEventListener("click", () => {
     state.view = b.dataset.view;
     applyI18n();
     loadHistory();

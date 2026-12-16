@@ -1,0 +1,4 @@
+# Optional AI voice for English messages (rulemark/speech.py). Runs on this PC only.
+# Pulls in onnxruntime, espeakng-loader, phonemizer, joblib, cloudpickle, dlinfo, attrs, flatbuffers.
+# phonemizer and espeak-ng are GPL-3.0: never bundle them in the MIT-licensed download.
+kokoro-onnx==0.6.1

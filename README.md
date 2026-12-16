@@ -53,6 +53,7 @@ mistake out for good (see [Testing](#testing)).
 | Demo market | `rulemark/demo.py` | Fictional companies and index, seeded and endless: every simulated day continues where the last one ended |
 | Server | `rulemark/app.py`, `rulemark/hub.py`, `rulemark/explain.py` | FastAPI: REST for the first picture, one websocket for live updates (coalesced to at most 20 per symbol per second), and the numbers behind every metric. One `get_current_user()` is the single sign-in swap point for the later SaaS |
 | Your own levels | `rulemark/rules.py` | Levels, texts and recordings in one SQLite file on this PC; every trade is checked; deleted recordings are overwritten, not only unlinked |
+| AI voice (optional) | `rulemark/speech.py` | Reads English messages aloud with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), made on this PC. Needs `requirements-voice.txt` and two model files; without them the Windows voices are used. Not in the download, because espeak-ng and phonemizer are GPL-3.0 |
 | Front end | `rulemark/static/` | Plain HTML, CSS and JavaScript, no build step. English and Hebrew strings live in one `i18n.json` |
 | Desktop | `rulemark/desktop.py`, `packaging/`, `scripts/` | The same server in a native window (pywebview). Free port, clean shutdown, one instance at a time; locked to the simulated market |
 | Config | `rulemark/config.py` | Settings from environment variables via pydantic-settings; secrets stay in a git-ignored `.env` |
@@ -63,7 +64,7 @@ Planned on top: SQLite moving to Postgres through SQLAlchemy, and every table ke
 ## Testing
 
 ```
-386 passed · ruff clean · GitHub Actions on every push
+397 passed · ruff clean · GitHub Actions on every push
 ```
 
 - **Test-first:** every module was written against failing tests first.

@@ -11,7 +11,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
-from typing import Annotated, Protocol
+from typing import Annotated, Literal, Protocol
 from urllib.parse import urlparse
 
 from fastapi import (
@@ -23,7 +23,7 @@ from fastapi import (
     WebSocketDisconnect,
 )
 from fastapi.staticfiles import StaticFiles
-from pydantic import Base64Bytes, BaseModel
+from pydantic import Base64Bytes, BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.requests import HTTPConnection
 
@@ -33,7 +33,8 @@ from rulemark.hub import Hub
 from rulemark.providers.base import MarketDataProvider
 from rulemark.refcard import build_card
 from rulemark.refdata import RefDataUnavailable, RefIndex
-from rulemark.rules import RuleBook, RuleError
+from rulemark.rules import MAX_NOTE, RuleBook, RuleError
+from rulemark.speech import NothingToSay, Speaker
 
 STATIC_DIR = Path(__file__).parent / "static"
 log = logging.getLogger("rulemark.app")
@@ -86,6 +87,11 @@ class NewRule(BaseModel):
     audio: Base64Bytes | None = None  # webm; inside the JSON so a rule is saved whole or not at all
 
 
+class Speech(BaseModel):
+    text: str = Field(max_length=MAX_NOTE)
+    voice: Literal["man", "woman"] = "man"
+
+
 class RefDataSource(Protocol):
     """Where the ticker card gets its reference lists (a RefDataLoader, or a fixed index)."""
 
@@ -110,6 +116,7 @@ def create_app(
     refdata: RefDataSource | None = None,
     flush_interval: float = 0.05,
     rules: RuleBook | None = None,
+    speaker: Speaker | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     is_demo = provider is None if demo is None else demo
@@ -134,6 +141,8 @@ def create_app(
         finally:
             await hub.stop()
             rules.close()
+            if speaker:
+                speaker.release()
 
     app = FastAPI(title=settings.app_display_name, lifespan=lifespan)
     if refdata is None:
@@ -215,6 +224,22 @@ def create_app(
     @app.delete("/api/rules", status_code=204)
     async def delete_all_rules(user: CurrentUser):
         rules.delete_all(user.id)
+
+    # ---------- AI voice, made on this PC (optional) ----------
+
+    @app.get("/api/speech")
+    async def speech_available(user: CurrentUser):
+        return {"available": speaker is not None and speaker.available}
+
+    @app.post("/api/speech")
+    async def speech(new: Speech, user: CurrentUser):
+        if speaker is None or not speaker.available:
+            raise HTTPException(status_code=404, detail="no AI voice on this PC")
+        try:
+            sound = await asyncio.to_thread(speaker.wav, new.text, new.voice)  # takes seconds
+        except NothingToSay:
+            raise HTTPException(status_code=422, detail="nothing to say") from None
+        return Response(sound, media_type="audio/wav", headers={"cache-control": "no-store"})
 
     @app.websocket("/ws")
     async def ws_endpoint(ws: WebSocket, user: CurrentUser):

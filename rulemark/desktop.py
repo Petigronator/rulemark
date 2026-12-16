@@ -31,6 +31,7 @@ from rulemark.app import create_app, this_pc_only
 from rulemark.config import Settings
 from rulemark.demo import DemoProvider
 from rulemark.rules import RuleBook
+from rulemark.speech import Speaker
 
 log = logging.getLogger("rulemark.desktop")
 
@@ -112,7 +113,8 @@ def build_demo_app(rules_file: Path | None = None):
     provider = DemoProvider(
         seed=settings.demo_seed, speed=settings.demo_speed, warmup_minutes=45
     )
-    app = create_app(settings, provider, demo=True, rules=RuleBook(rules_file))
+    app = create_app(settings, provider, demo=True, rules=RuleBook(rules_file),
+                     speaker=Speaker())  # in the download it reports "not available"
     this_pc_only(app)
     return app
 

@@ -93,6 +93,13 @@
     <section class="panel rules-panel" aria-labelledby="rules-title">
       <div class="panel-head"><h2 id="rules-title" data-i18n="rules.title"></h2></div>
       <p class="muted" data-i18n="rules.hint"></p>
+      <div id="rule-voice" class="rule-actions" role="group" aria-labelledby="rule-voice-label" hidden>
+        <span id="rule-voice-label" class="muted" data-i18n="rules.voice"></span>
+        <div class="seg">
+          <button type="button" class="btn seg-btn" data-voice="man" data-i18n="rules.voice_man"></button>
+          <button type="button" class="btn seg-btn" data-voice="woman" data-i18n="rules.voice_woman"></button>
+        </div>
+      </div>
       <form id="rule-form" autocomplete="off">
         <label id="rule-level-label" for="rule-level"></label>
         <input id="rule-level" type="number" min="0" step="any" inputmode="decimal" dir="ltr">
@@ -102,7 +109,7 @@
           <button type="button" id="rule-record" class="btn" hidden></button>
           <button type="button" id="rule-listen" class="btn" data-i18n="rules.listen" hidden></button>
           <button type="button" id="rule-discard" class="btn" data-i18n="rules.discard" hidden></button>
-          <button type="button" id="rule-preview" class="btn" data-i18n="rules.read_aloud" disabled></button>
+          <button type="button" id="rule-preview" class="btn" disabled></button>
           <button type="submit" id="rule-save" class="btn" data-i18n="rules.save"></button>
           <button type="button" id="rule-example" class="how-btn" data-i18n="rules.example"></button>
         </div>

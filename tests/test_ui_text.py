@@ -208,4 +208,6 @@ def test_the_message_starts_empty_and_nothing_is_suggested():
     assert "מלאכותי" in DICT["he"]["rules.example_label"] and "מלאכותי" in DICT["he"]["rules.read_aloud"]
     js = (STATIC / "rules.js").read_text(encoding="utf-8")
     assert "v.localService" in js  # never a cloud voice
+    assert "AI" in DICT["en"]["rules.read_aloud_ai"] and "AI" in DICT["he"]["rules.read_aloud_ai"]
+    assert '=== "woman" ? "woman" : "man"' in js  # Roy: the man is the default
     assert "const OWN_VOICE = false;" in js and "rec.hidden = !OWN_VOICE;" in js  # Roy: no own voice for now

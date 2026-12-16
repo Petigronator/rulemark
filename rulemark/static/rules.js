@@ -16,12 +16,16 @@ const mine = {
   player: null, // the Audio that is playing
   note: null, // text key of the line under the form
   saving: false,
+  ai: false, // the AI voice is installed on this PC
+  voice: localStorage.getItem("rulemark.voice") === "woman" ? "woman" : "man",
+  turn: 0, // goes up with every stop, so speech that is still being prepared knows it is too late
   reachedCount: 0, // how many "level reached" messages came in, to notice one during a refresh
 };
 
 // ---------- sound ----------
 
 function stopSound() {
+  mine.turn++;
   mine.player?.pause();
   mine.player = null;
   window.speechSynthesis?.cancel();
@@ -41,7 +45,63 @@ function localVoice(text) {
   return window.speechSynthesis?.getVoices().find((v) => v.localService && v.lang.toLowerCase().startsWith(lang));
 }
 
-function readAloud(text) {
+/* The AI voice speaks English only: Hebrew and other alphabets go to the Windows voices. */
+const aiCanRead = (text) => mine.ai && /[a-z]/i.test(text) && !/[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u.test(text);
+
+const readKey = (text) => (aiCanRead(text) ? "rules.read_aloud_ai" : "rules.read_aloud");
+
+async function fetchSpeech(text) {
+  const r = await fetch("/api/speech", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ text, voice: mine.voice }),
+  });
+  if (!r.ok) throw new Error(`speech ${r.status}`);
+  return URL.createObjectURL(await r.blob());
+}
+
+function playToEnd(url) {
+  return new Promise((resolve, reject) => {
+    mine.player = new Audio(url);
+    mine.player.onended = mine.player.onpause = resolve; // onpause: stopped by the user
+    mine.player.onerror = reject;
+    mine.player.play().catch(reject);
+  });
+}
+
+/* Sentence by sentence: the first one is heard while the next is being prepared.
+   Split only after a space, so 95.50 stays whole. */
+async function speakAi(text, btn) {
+  stopSound();
+  const turn = mine.turn;
+  const parts = text.split(/(?<=[.!?\u2026])\s+|\n+/).filter((s) => /[\p{L}\p{N}]/u.test(s));
+  if (btn) { btn.dataset.busy = "1"; btn.textContent = t("rules.voice_wait"); }
+  const restore = () => {
+    if (!btn) return;
+    delete btn.dataset.busy;
+    btn.textContent = t("rules.read_aloud_ai");
+    renderForm(); // the typed text may be different by now
+  };
+  try {
+    let next = fetchSpeech(parts[0]);
+    for (let i = 0; i < parts.length; i++) {
+      const url = await next;
+      if (turn === mine.turn) {
+        restore();
+        next = i + 1 < parts.length ? fetchSpeech(parts[i + 1]) : null;
+        next?.catch(() => {}); // reported when its turn comes
+        await playToEnd(url);
+      }
+      URL.revokeObjectURL(url);
+      if (turn !== mine.turn) break;
+    }
+  } catch {
+    if (turn === mine.turn) say("rules.error.ai");
+  }
+  restore();
+}
+
+function readAloud(text, btn) {
+  if (aiCanRead(text)) { speakAi(text, btn); return true; }
   stopSound();
   const voice = localVoice(text);
   if (!voice) return false;
@@ -100,6 +160,11 @@ const toBase64 = (blob) => new Promise((resolve, reject) => {
 });
 
 // ---------- server ----------
+
+async function loadVoice() {
+  try { mine.ai = (await (await fetch("/api/speech")).json()).available === true; } catch { /* Windows voices */ }
+  renderRules();
+}
 
 async function loadRules() {
   const before = mine.reachedCount;
@@ -176,7 +241,15 @@ function renderForm() {
   rec.disabled = mine.asking || mine.saving;
   rec.classList.toggle("recording", recording);
   for (const id of ["rule-listen", "rule-discard"]) document.getElementById(id).hidden = recording || !mine.draft;
-  document.getElementById("rule-preview").disabled = recording || !document.getElementById("rule-note").value.trim();
+  document.getElementById("rule-voice").hidden = !mine.ai;
+  document.querySelectorAll("[data-voice]").forEach((b) => {
+    b.classList.toggle("active", b.dataset.voice === mine.voice);
+    b.setAttribute("aria-pressed", String(b.dataset.voice === mine.voice));
+  });
+  const preview = document.getElementById("rule-preview");
+  const typed = document.getElementById("rule-note").value;
+  if (!preview.dataset.busy) preview.textContent = t(readKey(typed.trim() || "a")); // empty: as for English
+  preview.disabled = recording || !typed.trim();
   document.getElementById("rule-save").disabled = recording || mine.asking || mine.saving;
   const line = document.getElementById("rule-status");
   const text = mine.note ? t(mine.note) : "";
@@ -187,7 +260,7 @@ function renderForm() {
 function soundButtons(rule) {
   const out = [];
   if (rule.has_audio) out.push(button("rules.play", () => playUrl(`/api/rules/${rule.id}/audio`)));
-  else if (rule.note && localVoice(rule.note)) out.push(button("rules.read_aloud", () => readAloud(rule.note)));
+  else if (rule.note && (aiCanRead(rule.note) || localVoice(rule.note))) out.push(button(readKey(rule.note), (e) => readAloud(rule.note, e.currentTarget)));
   return out;
 }
 
@@ -241,7 +314,7 @@ function renderRules() {
 
 /* Hear the typed message before saving it. */
 function previewNote() {
-  say(readAloud(document.getElementById("rule-note").value) ? null : "rules.error.voice");
+  say(readAloud(document.getElementById("rule-note").value, document.getElementById("rule-preview")) ? null : "rules.error.voice");
 }
 
 function hearExample() {
@@ -254,6 +327,13 @@ function hearExample() {
 
 function initRules() {
   document.getElementById("rule-form").addEventListener("submit", saveRule);
+  document.querySelectorAll("[data-voice]").forEach((b) => b.addEventListener("click", () => {
+    stopSound();
+    mine.voice = b.dataset.voice;
+    localStorage.setItem("rulemark.voice", mine.voice);
+    renderForm();
+  }));
+  loadVoice();
   document.getElementById("rule-note").addEventListener("input", renderForm);
   document.getElementById("rule-preview").addEventListener("click", previewNote);
   document.getElementById("rule-record").addEventListener("click", () => (mine.recorder ? mine.recorder.stop() : startRecording()));
