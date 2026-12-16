@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
+from rulemark import speech
 from rulemark.app import create_app
 from rulemark.config import Settings
 from rulemark.demo import DemoProvider
@@ -24,7 +25,8 @@ class FakeModel:
 
 
 @pytest.fixture
-def speaker(tmp_path):
+def speaker(tmp_path, monkeypatch):
+    monkeypatch.setattr(speech, "packages_installed", lambda: True)  # CI does not have them
     for name in (MODEL_FILE, VOICES_FILE):
         (tmp_path / name).write_bytes(b"x")
     loads = []
@@ -58,7 +60,7 @@ def test_man_and_woman_are_different_voices(speaker):
 
 
 def test_the_model_is_released_when_idle_and_comes_back(speaker):
-    speaker._idle = 0.05
+    speaker._idle_seconds = 0.05
     speaker.wav("Hi", "man")
     deadline = time.monotonic() + 5
     while speaker.loaded and time.monotonic() < deadline:
@@ -73,8 +75,12 @@ def test_nothing_to_say(speaker, text):
         speaker.wav(text, "man")
 
 
-def test_not_available_without_the_model_files(tmp_path):
-    assert not Speaker(tmp_path, load=lambda f: FakeModel()).available
+def test_available_only_with_the_packages_and_the_model_files(speaker, monkeypatch, tmp_path):
+    assert speaker.available
+    monkeypatch.setattr(speech, "packages_installed", lambda: False)
+    assert not speaker.available
+    monkeypatch.setattr(speech, "packages_installed", lambda: True)
+    assert not Speaker(tmp_path / "empty").available
 
 
 def test_api(speaker):

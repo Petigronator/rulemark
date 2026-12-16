@@ -476,8 +476,7 @@ function setLang(lang) {
   buildTable();
   buildMetrics();
   renderCard();
-  document.getElementById("rule-example-text").hidden = true; // it was in the other language
-  renderRules();
+  rulesLanguageChanged();
 }
 
 // ---------- footer and connection status ----------

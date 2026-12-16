@@ -8,24 +8,14 @@ import contextlib
 import json
 import logging
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
-from typing import Annotated, Literal, Protocol
+from typing import Protocol
 from urllib.parse import urlparse
 
-from fastapi import (
-    Depends,
-    FastAPI,
-    HTTPException,
-    Response,
-    WebSocket,
-    WebSocketDisconnect,
-)
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
-from pydantic import Base64Bytes, BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from starlette.requests import HTTPConnection
 
 from rulemark.config import Settings, get_settings
 from rulemark.demo import DEMO_INDEX, DEMO_NAMES, DemoProvider
@@ -33,29 +23,13 @@ from rulemark.hub import Hub
 from rulemark.providers.base import MarketDataProvider
 from rulemark.refcard import build_card
 from rulemark.refdata import RefDataUnavailable, RefIndex
-from rulemark.rules import MAX_NOTE, RuleBook, RuleError
-from rulemark.speech import NothingToSay, Speaker
+from rulemark.rules import RuleBook
+from rulemark.rules_api import rules_router, speech_router
+from rulemark.speech import Speaker
+from rulemark.users import CurrentUser
 
 STATIC_DIR = Path(__file__).parent / "static"
 log = logging.getLogger("rulemark.app")
-
-
-@dataclass(frozen=True)
-class User:
-    id: str
-    name: str
-
-
-def get_current_user(conn: HTTPConnection) -> User:
-    """The one place that decides who is calling (plan 3c).
-
-    Today there is a single local user. Real sign-in for the SaaS version replaces
-    only this function; every route already depends on it.
-    """
-    return User(id="local", name="Local user")
-
-
-CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
 def _origin_allowed(ws: WebSocket) -> bool:
@@ -80,18 +54,6 @@ def this_pc_only(app: FastAPI) -> None:
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
 
 
-class NewRule(BaseModel):
-    symbol: str
-    level: float
-    note: str = ""
-    audio: Base64Bytes | None = None  # webm; inside the JSON so a rule is saved whole or not at all
-
-
-class Speech(BaseModel):
-    text: str = Field(max_length=MAX_NOTE)
-    voice: Literal["man", "woman"] = "man"
-
-
 class RefDataSource(Protocol):
     """Where the ticker card gets its reference lists (a RefDataLoader, or a fixed index)."""
 
@@ -104,6 +66,18 @@ class _FixedSource:
 
     def get(self) -> tuple[RefIndex, list[str]]:
         return self._index, []
+
+
+def _default_refdata(settings: Settings, is_demo: bool) -> RefDataSource:
+    if is_demo:
+        # Demo and public build: the FICTIONAL file only. The real downloader is not
+        # even constructed (decisions.md #17).
+        from rulemark.demo_refdata import demo_index
+        return _FixedSource(demo_index())
+    # Imported only here: the public build leaves the downloader out (rulemark.spec).
+    from rulemark.refdata_fetch import RefDataLoader
+    ua = settings.sec_user_agent.get_secret_value() if settings.sec_user_agent else None
+    return RefDataLoader(sec_user_agent=ua)  # downloads on the first card request
 
 
 def create_app(
@@ -145,18 +119,7 @@ def create_app(
                 speaker.release()
 
     app = FastAPI(title=settings.app_display_name, lifespan=lifespan)
-    if refdata is None:
-        if is_demo:
-            # Demo and public build: the FICTIONAL file only. The real downloader is not
-            # even constructed (decisions.md #17).
-            from rulemark.demo_refdata import demo_index
-            refdata = _FixedSource(demo_index())
-        else:
-            # Imported only here: the public build leaves the downloader out (rulemark.spec).
-            from rulemark.refdata_fetch import RefDataLoader
-            ua = settings.sec_user_agent.get_secret_value() if settings.sec_user_agent else None
-            refdata = RefDataLoader(sec_user_agent=ua)  # downloads on the first card request
-    ref_source = refdata
+    ref_source = refdata or _default_refdata(settings, is_demo)
     app.state.hub = hub
 
     def feed_or_404(symbol: str):
@@ -189,57 +152,8 @@ def create_app(
         except ValueError:
             raise HTTPException(status_code=422, detail="not a ticker symbol") from None
 
-    # ---------- the user's own levels and messages (I1) ----------
-
-    @app.get("/api/rules")
-    async def list_rules(user: CurrentUser):
-        return {"rules": rules.rules_of(user.id)}
-
-    @app.post("/api/rules", status_code=201)
-    async def add_rule(new: NewRule, user: CurrentUser):
-        feed = feed_or_404(new.symbol)
-        price = feed.state.last_price or (feed.daily[-1].close if feed.daily else 0.0)
-        try:
-            return rules.add(user.id, feed.symbol, new.level, price, note=new.note, audio=new.audio)
-        except RuleError as exc:
-            raise HTTPException(status_code=422, detail=exc.code) from None
-
-    @app.get("/api/rules/{rule_id}/audio")
-    async def rule_audio(rule_id: int, user: CurrentUser):
-        audio = rules.audio(user.id, rule_id)
-        if audio is None:
-            raise HTTPException(status_code=404, detail="no recording")
-        return Response(audio, media_type="audio/webm", headers={"cache-control": "no-store"})
-
-    @app.put("/api/rules/{rule_id}/seen", status_code=204)
-    async def rule_seen(rule_id: int, user: CurrentUser):
-        if not rules.mark_seen(user.id, rule_id):
-            raise HTTPException(status_code=404, detail="unknown rule")
-
-    @app.delete("/api/rules/{rule_id}", status_code=204)
-    async def delete_rule(rule_id: int, user: CurrentUser):
-        if not rules.delete(user.id, rule_id):
-            raise HTTPException(status_code=404, detail="unknown rule")
-
-    @app.delete("/api/rules", status_code=204)
-    async def delete_all_rules(user: CurrentUser):
-        rules.delete_all(user.id)
-
-    # ---------- AI voice, made on this PC (optional) ----------
-
-    @app.get("/api/speech")
-    async def speech_available(user: CurrentUser):
-        return {"available": speaker is not None and speaker.available}
-
-    @app.post("/api/speech")
-    async def speech(new: Speech, user: CurrentUser):
-        if speaker is None or not speaker.available:
-            raise HTTPException(status_code=404, detail="no AI voice on this PC")
-        try:
-            sound = await asyncio.to_thread(speaker.wav, new.text, new.voice)  # takes seconds
-        except NothingToSay:
-            raise HTTPException(status_code=422, detail="nothing to say") from None
-        return Response(sound, media_type="audio/wav", headers={"cache-control": "no-store"})
+    app.include_router(rules_router(rules, feed_or_404))
+    app.include_router(speech_router(speaker))
 
     @app.websocket("/ws")
     async def ws_endpoint(ws: WebSocket, user: CurrentUser):

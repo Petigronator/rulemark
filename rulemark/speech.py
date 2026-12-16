@@ -15,7 +15,7 @@ import threading
 import wave
 from pathlib import Path
 
-MODEL_FILE = "kokoro-v1.0.onnx"  # full quality. The smaller int8 file is about 9 times slower on Roy's CPU
+MODEL_FILE = "kokoro-v1.0.onnx"  # full quality. The smaller int8 file was about 9 times slower on a laptop CPU
 VOICES_FILE = "voices-v1.0.bin"
 VOICES = {"man": "am_michael", "woman": "af_heart"}  # American English; the model has no Hebrew
 THREADS = 4  # physical cores; 8 was not faster
@@ -28,6 +28,10 @@ class NothingToSay(ValueError):
 
 def voice_folder() -> Path:
     return Path(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir()) / "Rulemark" / "voice"
+
+
+def packages_installed() -> bool:
+    return importlib.util.find_spec("kokoro_onnx") is not None
 
 
 def _load_kokoro(folder: Path):
@@ -53,43 +57,49 @@ def _to_wav(samples, rate: int) -> bytes:
 class Speaker:
     """Loads the model at the first request and lets it go after a quiet while."""
 
-    def __init__(self, folder: Path | None = None, *, load=None, idle: float = IDLE_SECONDS) -> None:
+    def __init__(self, folder: Path | None = None, *, load=_load_kokoro, idle_seconds: float = IDLE_SECONDS) -> None:
         self._folder = folder or voice_folder()
-        self._load = load or _load_kokoro
-        self._needs_packages = load is None
-        self._idle = idle
+        self._load = load
+        self._idle_seconds = idle_seconds
         self._lock = threading.Lock()  # one sentence at a time; requests come from several threads
         self._model = None
-        self._timer: threading.Timer | None = None
+        self._release_timer: threading.Timer | None = None
 
     @property
     def available(self) -> bool:
-        if self._needs_packages and importlib.util.find_spec("kokoro_onnx") is None:
-            return False
-        return all((self._folder / name).is_file() for name in (MODEL_FILE, VOICES_FILE))
+        files = (self._folder / MODEL_FILE, self._folder / VOICES_FILE)
+        return packages_installed() and all(file.is_file() for file in files)
 
     @property
     def loaded(self) -> bool:
         return self._model is not None
 
     def wav(self, text: str, voice: str) -> bytes:
+        """The text as a WAV sound. `voice` is a key of VOICES. Takes seconds."""
         if not any(ch.isalnum() for ch in text):
-            raise NothingToSay(text)
+            raise NothingToSay
         with self._lock:
-            if self._timer:
-                self._timer.cancel()
+            self._cancel_release()
             try:
                 if self._model is None:
                     self._model = self._load(self._folder)
                 samples, rate = self._model.create(text, voice=VOICES[voice], lang="en-us")
             finally:
-                self._timer = threading.Timer(self._idle, self.release)
-                self._timer.daemon = True  # never keeps the app open
-                self._timer.start()
+                self._schedule_release()
         return _to_wav(samples, rate)
 
     def release(self) -> None:
+        """Gives the memory back. The next request loads the model again."""
         with self._lock:
-            if self._timer:
-                self._timer.cancel()
-            self._timer = self._model = None
+            self._cancel_release()
+            self._model = None
+
+    def _schedule_release(self) -> None:
+        self._release_timer = threading.Timer(self._idle_seconds, self.release)
+        self._release_timer.daemon = True  # never keeps the app open
+        self._release_timer.start()
+
+    def _cancel_release(self) -> None:
+        if self._release_timer:
+            self._release_timer.cancel()
+            self._release_timer = None

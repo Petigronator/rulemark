@@ -136,7 +136,6 @@ td.flash { animation: flash .5s ease-out; }
 #rule-status { margin: 0; min-height: 1.3em; }
 .rule-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .btn:disabled { opacity: .5; cursor: default; }
-.btn.recording { border-color: var(--accent); background: #20324d; font-variant-numeric: tabular-nums; }
 #rule-list { list-style: none; margin: 8px 0; padding: 0; }
 #rule-list li { border-top: 1px solid var(--line); padding: 8px 0; }
 .rule-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }

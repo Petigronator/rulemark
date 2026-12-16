@@ -1,16 +1,15 @@
 """I1: your own level, your own message, waiting for you when the price gets there."""
-import base64
+import json
 import sqlite3
 
 import pytest
 from fastapi.testclient import TestClient
 
-from rulemark.app import User, create_app, get_current_user, this_pc_only
+from rulemark.app import create_app, this_pc_only
 from rulemark.config import Settings
 from rulemark.demo import DemoProvider
-from rulemark.rules import MAX_AUDIO_BYTES, MAX_RULES, RuleBook, RuleError, sqlite_path
-
-VOICE = b"\x1a\x45\xdf\xa3" + b"fake webm bytes"  # every webm file starts with these four bytes
+from rulemark.rules import MAX_NOTE, MAX_RULES, RuleBook, RuleError, sqlite_path
+from rulemark.users import User, get_current_user
 
 
 def book(**kw):
@@ -63,12 +62,9 @@ def test_impossible_levels_are_refused(level, code):
 
 def test_limits():
     b = book()
-    with pytest.raises(RuleError):
-        add(b, audio=b"MZ this is a program, not a recording")
-    with pytest.raises(RuleError):
-        add(b, audio=VOICE + bytes(MAX_AUDIO_BYTES))
-    with pytest.raises(RuleError):
-        add(b, note="x" * 501)
+    with pytest.raises(RuleError) as err:
+        add(b, note="x" * (MAX_NOTE + 1))
+    assert err.value.code == "note"
     for _ in range(MAX_RULES):
         add(b)
     with pytest.raises(RuleError) as err:
@@ -78,37 +74,34 @@ def test_limits():
 
 # ---------- storage ----------
 
-def test_levels_messages_and_recordings_survive_a_restart(tmp_path):
+def test_levels_and_messages_survive_a_restart(tmp_path):
     path = tmp_path / "new folder" / "r.sqlite"
     b = book(path=path)
-    waiting, done = add(b, 95, note="למה קניתי", audio=VOICE), add(b, 99)
+    waiting, done = add(b, 95, note="למה קניתי"), add(b, 99)
     b.on_price("ARVO", 98, 1234)
     b.close()
     again = book(path=path)
     rows = {r["id"]: r for r in again.rules_of("roy")}
-    assert rows[waiting["id"]]["note"] == "למה קניתי" and rows[waiting["id"]]["has_audio"]
-    assert again.audio("roy", waiting["id"]) == VOICE
+    assert rows[waiting["id"]]["note"] == "למה קניתי"
     assert rows[done["id"]]["reached"] == 1234
     assert [r["id"] for r in again.on_price("ARVO", 94, 5)] == [waiting["id"]]  # only the waiting one
     again.close()
 
 
-def test_deleted_recordings_are_gone_from_the_file(tmp_path):
+def test_deleted_messages_are_gone_from_the_file(tmp_path):
     path = tmp_path / "r.sqlite"
     b = book(path=path)
-    secret = b"VERY-PRIVATE-RECORDING" * 2000
-    one = add(b, audio=VOICE + secret, note="private words")
+    one = add(b, note="private words")
+    assert b"private words" in path.read_bytes()
     assert b.delete("roy", one["id"]) and b.rules_of("roy") == []
     b.close()
-    content = path.read_bytes()
-    assert b"VERY-PRIVATE" not in content and b"private words" not in content
+    assert b"private words" not in path.read_bytes()
 
 
 def test_one_user_never_sees_or_touches_another_users_rules():
     b = book()
-    mine, other = add(b, user="roy", audio=VOICE), add(b, user="dana", audio=VOICE)
+    mine, other = add(b, user="roy"), add(b, user="dana")
     assert [r["id"] for r in b.rules_of("roy")] == [mine["id"]]
-    assert b.audio("roy", other["id"]) is None
     assert not b.delete("roy", other["id"]) and not b.mark_seen("roy", other["id"])
     b.delete_all("roy")
     assert [r["id"] for r in b.rules_of("dana")] == [other["id"]]
@@ -147,32 +140,27 @@ def body(client, factor=0.5, **kw):
     return {"symbol": "arvo", "level": round(price * factor, 2), "note": "my reason", **kw}
 
 
-def test_save_list_listen_delete(client):
-    r = client.post("/api/rules", json=body(client, audio=base64.b64encode(VOICE).decode()))
+def test_save_list_delete(client):
+    r = client.post("/api/rules", json=body(client))
     assert r.status_code == 201
     rule = r.json()
-    assert rule["symbol"] == "ARVO" and rule["direction"] == "down" and rule["has_audio"]
+    assert rule["symbol"] == "ARVO" and rule["direction"] == "down" and rule["note"] == "my reason"
     assert client.get("/api/rules").json() == {"rules": [rule]}
-    audio = client.get(f"/api/rules/{rule['id']}/audio")
-    assert audio.content == VOICE and audio.headers["content-type"] == "audio/webm"
-    assert "no-store" in audio.headers["cache-control"]
     assert client.delete(f"/api/rules/{rule['id']}").status_code == 204
     assert client.get("/api/rules").json() == {"rules": []}
-    for gone in (client.get(f"/api/rules/{rule['id']}/audio"), client.delete(f"/api/rules/{rule['id']}"),
-                 client.put(f"/api/rules/{rule['id']}/seen")):
+    for gone in (client.delete(f"/api/rules/{rule['id']}"), client.put(f"/api/rules/{rule['id']}/seen")):
         assert gone.status_code == 404
 
 
 def test_a_bad_request_gets_a_code_the_screen_can_translate(client):
     assert client.post("/api/rules", json=body(client, level=-3)).json()["detail"] == "level"
-    assert client.post("/api/rules", json=body(client, audio=base64.b64encode(b"nope").decode())).json()["detail"] == "audio"
+    assert client.post("/api/rules", json=body(client, note="x" * 501)).json()["detail"] == "note"
     assert client.post("/api/rules", json=body(client, symbol="NOPE")).status_code == 404
     assert client.get("/api/rules").json() == {"rules": []}
 
 
 def test_another_website_cannot_create_a_rule(client):
     """A plain web form can send text/plain without asking first; JSON cannot."""
-    import json
     r = client.post("/api/rules", content=json.dumps(body(client)), headers={"content-type": "text/plain"})
     assert r.status_code == 422 and client.get("/api/rules").json() == {"rules": []}
 
