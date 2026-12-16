@@ -1,6 +1,8 @@
 """I1: your own level, your own message, waiting for you when the price gets there."""
+import asyncio
 import json
 import sqlite3
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
@@ -8,6 +10,7 @@ from fastapi.testclient import TestClient
 from rulemark.app import create_app, this_pc_only
 from rulemark.config import Settings
 from rulemark.demo import DemoProvider
+from rulemark.providers.base import Tick
 from rulemark.rules import MAX_NOTE, MAX_RULES, RuleBook, RuleError, sqlite_path
 from rulemark.users import User, get_current_user
 
@@ -173,17 +176,31 @@ def test_a_website_pointed_at_this_pc_gets_nothing():
         assert c.get("/api/rules", headers={"host": "evil.example"}).status_code == 400
 
 
-def test_the_screen_is_told_when_the_level_is_reached(client):
-    with client.websocket_connect("/ws") as ws:
-        rule = client.post("/api/rules", json=body(client, 0.9999)).json()
-        for _ in range(4000):
-            msg = ws.receive_json()
-            if msg["type"] == "rule_reached":
-                break
-        assert msg["rule"]["id"] == rule["id"] and msg["rule"]["reached"] > 0
-    assert client.get("/api/rules").json()["rules"][0]["seen"] is False  # kept for a closed screen
-    assert client.put(f"/api/rules/{rule['id']}/seen").status_code == 204
-    assert client.get("/api/rules").json()["rules"][0]["seen"] is True
+class QuietMarket(DemoProvider):
+    """Has a price history but no trades of its own, so the test decides when the price moves."""
+
+    async def stream(self, symbols):
+        await asyncio.Event().wait()
+        yield
+
+
+def test_the_screen_is_told_when_the_level_is_reached():
+    app = create_app(Settings(_env_file=None), QuietMarket(), demo=True)
+    with TestClient(app) as client, client.websocket_connect("/ws") as ws:
+        hub = app.state.hub
+        level = round(hub.feeds["ARVO"].daily[-1].close * 0.9, 2)
+        rule = client.post("/api/rules", json={"symbol": "ARVO", "level": level}).json()
+        trade = Tick("ARVO", datetime(2030, 1, 7, 10, 0, tzinfo=UTC), level, 1, "test")
+        client.portal.call(hub.on_tick, trade)  # in the server's own thread
+
+        while (message := ws.receive_json())["type"] != "rule_reached":
+            pass
+        assert message["rule"]["id"] == rule["id"] and message["rule"]["reached"] > 0
+
+        saved = client.get("/api/rules").json()["rules"][0]
+        assert saved["reached"] and saved["seen"] is False  # kept for a closed screen
+        assert client.put(f"/api/rules/{rule['id']}/seen").status_code == 204
+        assert client.get("/api/rules").json()["rules"][0]["seen"] is True
 
 
 def test_rules_belong_to_the_signed_in_user():
