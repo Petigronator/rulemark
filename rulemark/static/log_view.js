@@ -8,7 +8,7 @@ function renderLog(focusKey = document.activeElement?.dataset.focusKey) {
   if (!log.data) return;
   const isUnanswered = log.data.answer === null;
   byId("log-question").hidden = !isUnanswered || log.askLater;
-  byId("log-question").replaceChildren(...(isUnanswered ? questionParts() : []));
+  byId("log-question").replaceChildren(...(isUnanswered ? questionParts("log.until_answer") : []));
 
   byId("main").classList.toggle("showing-log", log.isShown);
   byId("log-screen").hidden = !log.isShown;
@@ -23,7 +23,7 @@ function logParts() {
   const { data } = log;
   if (!data.readable) return [log.isDeletingLog ? deleteLogQuestion() : unreadablePanel()];
   if (data.answer === null) {
-    return [logPanel(el("p", t("log.not_answered"))), logPanel(...questionParts()), ...ruleCards()];
+    return [logPanel(...questionParts("log.not_answered")), ...ruleCards()];
   }
   if (data.started === null) return [neverRecordedPanel(), ...ruleCards()];
   return [log.isDeletingLog ? deleteLogQuestion() : statusPanel(), explanationPanel(), ...countCards()];
@@ -60,7 +60,7 @@ const moment = (ms) => `${pcDate(ms)}, ${pcClock(ms)}`;
 
 // ---------- the first question ----------
 
-function questionParts() {
+function questionParts(statusKey) {
   const { edition, keep_days: days } = log.data;
   const answers = buttonRow(
     logButton("log.yes", () => setRecording(true)),
@@ -72,7 +72,7 @@ function questionParts() {
   return [
     el("h3", t("log.question")),
     el("p", t(`log.question_text.${edition}`, { days })),
-    el("p", t("log.until_answer"), "muted"),
+    el("p", t(statusKey), "muted"),
     answers,
   ];
 }
@@ -276,7 +276,11 @@ function ruleEditor(symbol) {
 function otherTicker() {
   if (!log.isChoosingTicker) return buttonRow(logButton("log.rule_write_other", chooseTicker));
   const withoutRule = [...state.rows.keys()].filter((symbol) => !ruleOf(symbol)).sort();
-  const buttons = withoutRule.map((symbol) => actionButton(symbol, () => writeRule(symbol)));
+  const buttons = withoutRule.map((symbol) => {
+    const button = actionButton(symbol, () => writeRule(symbol));
+    button.dataset.focusKey = "choice"; // the keyboard goes to the first one
+    return button;
+  });
   return logPanel(el("p", t("log.rule_write_other")), buttonRow(
     ...buttons, logButton("log.cancel", () => cancelQuestion("log.rule_write_other"), "cancel"),
   ));

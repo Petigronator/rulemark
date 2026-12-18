@@ -71,7 +71,7 @@ function onWindowReturn() {
 function showLog(isShown) {
   log.isShown = isShown;
   closeQuestions();
-  renderLog();
+  renderLog("log-toggle");
   if (!isShown) return;
   window.scrollTo(0, 0);
   byId("log-title").focus();
@@ -108,7 +108,7 @@ function ask(question, focusKey) {
 }
 
 const writeRule = (symbol, text = "") => ask({ draft: { symbol, text } }, "draft");
-const chooseTicker = () => ask({ isChoosingTicker: true });
+const chooseTicker = () => ask({ isChoosingTicker: true }, "choice");
 const askToDeleteLog = () => ask({ isDeletingLog: true }, "cancel");
 const askToDeleteRule = (symbol) => ask({ ruleToDelete: symbol }, "cancel");
 const cancelQuestion = (focusKey) => ask({}, focusKey);
