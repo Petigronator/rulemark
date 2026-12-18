@@ -3,8 +3,9 @@ import uvicorn
 
 from rulemark.app import create_app, this_pc_only
 from rulemark.config import get_settings
-from rulemark.rules import RuleBook, sqlite_path
+from rulemark.rules import RuleBook
 from rulemark.speech import Speaker
+from rulemark.storage import sqlite_path
 
 
 def main() -> None:
