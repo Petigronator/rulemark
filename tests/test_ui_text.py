@@ -1,7 +1,7 @@
 """Every word the user can read is checked against the banned-word list (plan 4d).
 
 Covers: both languages of i18n.json, the HTML, the manifest, string literals in
-app.js, and the text the server itself sends (fictional company names, the app
+the JavaScript files, and the text the server itself sends (fictional company names, the app
 title, labels in API responses). Also checks that both languages are complete and
 that every number shown in "how is this calculated?" has a label.
 """
@@ -76,8 +76,8 @@ def _js_string_literals(js: str) -> list[str]:
 
 
 def test_no_banned_word_in_javascript_string_literals():
-    literals = [s for js in ("app.js", "rules.js", "voice.js")
-                for s in _js_string_literals((STATIC / js).read_text(encoding="utf-8"))]
+    literals = [s for js in STATIC.glob("*.js")  # every own file, also future ones
+                for s in _js_string_literals(js.read_text(encoding="utf-8"))]
     assert len(literals) > 50  # the scanner really found the strings
     assert [s for s in literals if find_banned(s)] == []
 
@@ -117,7 +117,7 @@ def test_the_demo_banner_and_disclaimer_are_present_in_both_languages():
 
 
 def test_the_chart_attribution_logo_stays_on():
-    js = (STATIC / "app.js").read_text(encoding="utf-8")
+    js = (STATIC / "chart.js").read_text(encoding="utf-8")
     assert "attributionLogo: true" in js
     assert "attributionLogo: false" not in js
 

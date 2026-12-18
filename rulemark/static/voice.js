@@ -2,7 +2,7 @@
 /* Reads the user's own messages aloud. Everything happens on this PC; no text is sent out.
      - English: the AI voice, if it is installed on this PC (rulemark/speech.py).
      - Anything else, or without the AI voice: the voices built into Windows.
-   No screen code here: rules.js draws the buttons. Loaded before rules.js and app.js. */
+   No screen code here: rules.js draws the buttons. */
 
 const voice = {
   aiInstalled: false,
