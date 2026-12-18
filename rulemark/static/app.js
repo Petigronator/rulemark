@@ -7,7 +7,14 @@
      helpers.js     texts, page elements, numbers     card.js        the ticker ID card
      watchlist.js   the table of symbols              rules.js       levels and messages
      metrics.js     the numbers and their formulas    voice.js       reads messages aloud
-     connection.js  live updates and status                                                  */
+     connection.js  live updates and status           log.js         the viewing log
+     returns.js     coming back to this window        log_view.js    draws the viewing log    */
+
+/* The user chose a ticker, so it may count in the viewing log. The choice at launch does not. */
+function userSelect(symbol) {
+  select(symbol);
+  recordCheck("select");
+}
 
 function select(symbol) {
   if (!state.rows.has(symbol)) return;
@@ -30,6 +37,7 @@ function setLanguage(lang) {
   buildMetrics();
   renderCard();
   rulesLanguageChanged();
+  renderLog();
 }
 
 /* Headings, labels and buttons: everything that changes with the language only. */
@@ -60,6 +68,7 @@ async function main() {
   buildWatchlist();
   const firstStock = state.status.symbols.find((row) => !row.is_index) ?? state.status.symbols[0];
   select(firstStock.symbol);
+  initLog(); // after the first selection: the log names tickers of the watchlist
 
   connect();
   renderFreshness();

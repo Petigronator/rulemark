@@ -30,8 +30,10 @@ import rulemark
 from rulemark.app import create_app, this_pc_only
 from rulemark.config import Settings
 from rulemark.demo import DemoProvider
+from rulemark.kept_notes import KeptNotes
 from rulemark.rules import RuleBook
 from rulemark.speech import Speaker
+from rulemark.viewing_log import ViewingLog
 
 log = logging.getLogger("rulemark.desktop")
 
@@ -121,14 +123,22 @@ def load_settings() -> Settings:
     return Settings(_env_file=None)
 
 
-def build_demo_app(rules_file: Path | None = None):
-    """rules_file keeps the user's own levels and messages; without it they are not saved."""
+def viewing_log_file() -> Path | None:
+    """None in the download: there the viewing log stays in memory and is gone when the app closes."""
+    is_download = getattr(sys, "frozen", False)  # set by PyInstaller
+    return None if is_download else _local_appdata() / "viewing-log.sqlite"
+
+
+def build_demo_app(notes_file: Path | None = None, log_file: Path | None = None):
+    """notes_file keeps what the user wrote (levels, messages, rules) and the answer about recording;
+    log_file keeps the viewing log. Without a file, that part is kept in memory only."""
     settings = load_settings()
     provider = DemoProvider(
         seed=settings.demo_seed, speed=settings.demo_speed, warmup_minutes=45
     )
-    app = create_app(settings, provider, demo=True, rules=RuleBook(rules_file),
-                     speaker=Speaker())  # in the download it reports "not available"
+    app = create_app(settings, provider, demo=True, rules=RuleBook(notes_file),
+                     speaker=Speaker(),  # in the download it reports "not available"
+                     viewing_log=ViewingLog(KeptNotes(notes_file), log_file))
     this_pc_only(app)
     return app
 
@@ -338,11 +348,11 @@ def main() -> int:
         return 1
 
     try:
-        rules_file = _local_appdata() / "rulemark.sqlite"
-        running = start_server(build_demo_app(rules_file))
+        notes_file = _local_appdata() / "rulemark.sqlite"
+        running = start_server(build_demo_app(notes_file, viewing_log_file()))
     except sqlite3.Error:
         log.exception("cannot open the saved levels")
-        show_message(f"Rulemark could not open your saved levels and messages:\n{rules_file}\n"
+        show_message(f"Rulemark could not open your saved levels, messages and rules:\n{notes_file}\n"
                      "Rename or delete that file, then start Rulemark again.", error=True)
         return 1
     except ServerStartError as exc:

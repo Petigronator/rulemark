@@ -41,11 +41,11 @@ function watchlistRow(row) {
   }
   watchlistRows.set(row.symbol, { tr, cells });
 
-  tr.addEventListener("click", () => select(row.symbol));
+  tr.addEventListener("click", () => userSelect(row.symbol));
   tr.addEventListener("keydown", (event) => {
     if (event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault(); // the space bar would scroll the page
-    select(row.symbol);
+    if (!event.repeat) userSelect(row.symbol); // holding the key down is one action
   });
   return tr;
 }

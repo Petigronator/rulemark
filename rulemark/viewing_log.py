@@ -124,7 +124,7 @@ class ViewingLog:
             return {**about, "readable": True, **self._read(store, user_id, bool(about["answer"]))}
         except sqlite3.DatabaseError:
             self._close_store()  # opened again at the next try
-            return {**about, "readable": False, "cards": self._cards(user_id, [], [])}
+            return {**about, "readable": False}
 
     def _read(self, store: LogStore, user_id: str, is_recording: bool) -> dict:
         windows = self._windows()

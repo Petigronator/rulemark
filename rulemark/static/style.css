@@ -40,7 +40,7 @@ h2 { margin: 0; font-size: 15px; font-weight: 600; }
 .seg-btn:last-child { border-radius: 0 6px 6px 0; }
 [dir="rtl"] .seg-btn:first-child { border-radius: 0 6px 6px 0; }
 [dir="rtl"] .seg-btn:last-child { border-radius: 6px 0 0 6px; }
-.seg-btn.active { background: #20324d; border-color: var(--accent); }
+.seg-btn.active, #log-toggle.active { background: #20324d; border-color: var(--accent); }
 
 .demo-banner { position: sticky; top: 0; z-index: 5; background: var(--banner); color: var(--banner-text); border-bottom: 1px solid var(--banner-line);
   text-align: center; padding: 7px 12px; font-weight: 700; letter-spacing: .4px; }
@@ -140,3 +140,26 @@ td.flash { animation: flash .5s ease-out; }
 #rule-list li { border-top: 1px solid var(--line); padding: 8px 0; }
 .rule-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .rule-line .rule-actions { margin-inline-start: auto; }
+
+/* ---- the viewing log (I2). Neutral: every ticker and every number looks the same. ---- */
+.log-screen, .log-question { grid-column: 1 / -1; line-height: 1.5; }
+/* An ID card or a reached level stays visible above the log. */
+main.showing-log > section:not(.log-screen, .reached-panel, .card-panel) { display: none; }
+.log-screen { width: 100%; max-width: 1040px; justify-self: center; }
+.log-screen h2:focus { outline: none; }
+.log-screen p, .log-question p { margin: 0 0 8px; max-width: 90ch; }
+.log-screen h3, .log-question h3 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
+#log-body { display: grid; gap: 12px; }
+.log-panel { background: var(--panel-2); border-radius: 8px; padding: 12px 14px; }
+.log-card { border-top: 1px solid var(--line); padding-top: 14px; }
+.log-card h3.card-symbol { margin: 0; font-size: 22px; font-weight: 700; }
+.log-card-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 8px 24px; align-items: start; }
+.log-rule { display: grid; gap: 8px; background: var(--panel-2); border-radius: 8px; padding: 12px 14px; }
+.log-rule p, .log-rule .my-words { margin: 0; }
+.log-rule textarea { width: 100%; resize: vertical; background: var(--bg); color: var(--text);
+  border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font: inherit; }
+.log-rule textarea:focus-visible, .log-times summary:focus-visible, .quiet-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.log-times summary { cursor: pointer; padding: 4px 0; width: max-content; }
+.log-times p { font-variant-numeric: tabular-nums; }
+.log-times-label { font-weight: 600; }
+.quiet-link { background: none; border: none; color: var(--muted); font: inherit; text-decoration: underline; cursor: pointer; padding: 5px 0; margin-inline-start: auto; }
