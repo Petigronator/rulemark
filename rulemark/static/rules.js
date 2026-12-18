@@ -3,7 +3,7 @@
    from you to yourself.
    Product rules (legal check): the message starts empty, no level and no wording is suggested,
    and a message appears only because the price reached the user's own level.
-   Uses voice.js, and the helpers of app.js (t, el, ltr, num, hasText, state) at run time only. */
+   Uses voice.js to read the messages aloud. */
 
 const rules = {
   list: [],
@@ -11,8 +11,6 @@ const rules = {
   saving: false,
   reachedCount: 0, // "level reached" messages so far, to notice one that arrives during a reload
 };
-
-const byId = (id) => document.getElementById(id);
 
 // ---------- server ----------
 
@@ -83,7 +81,7 @@ function deleteAllRules() {
   if (window.confirm(t("rules.delete_all_confirm"))) changeRules("DELETE", "/api/rules");
 }
 
-/* Called by app.js when the server reports that the price reached a level. */
+/* Called by connection.js when the server reports that the price reached a level. */
 function ruleReached(reached) {
   rules.reachedCount++;
   const others = rules.list.filter((rule) => rule.id !== reached.id);

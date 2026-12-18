@@ -196,7 +196,7 @@ def test_the_card_is_built_off_the_event_loop(monkeypatch):
 
 
 def test_a_slash_in_the_ticker_is_sent_as_a_dot():
-    js = (Path(app_module.__file__).parent / "static" / "app.js").read_text(encoding="utf-8")
+    js = (Path(app_module.__file__).parent / "static" / "card.js").read_text(encoding="utf-8")
     assert 'raw.trim().replaceAll("/", ".")' in js
 
 
