@@ -38,8 +38,8 @@ mistake out for good (see [Testing](#testing)).
 | Browser demo on simulated data: live watchlist, live candlestick chart, metrics with "how is this calculated?", Hebrew (RTL) and English; PWA manifest and icons included (installing it in a browser is not yet verified) | Done (demo) |
 | Windows desktop app (download, unzip, double-click; demo data only) | Done (see [Download](#download-the-windows-demo)) |
 | Ticker ID card: full name, exchange, asset type, leverage wording and similar tickers, each with the rule that matched, to catch a wrong-ticker mistake. Fictional list in the demo; Nasdaq Trader and SEC lists in personal mode | Done |
-| Message to yourself: set a price level, write why, and the message is waiting when the price gets there, read aloud by a synthetic voice if you like. Nothing is suggested; everything stays on your PC | Done (in the code, next release) |
-| Viewing log: if you say yes, how many times you switched to each ticker or came back to it, and when, next to a rule you wrote for yourself. Counts only, no judgement. The download keeps the log in memory and erases it on close; run from source it is kept for 30 days on your PC | Done (in the code, next release) |
+| Message to yourself: set a price level, write why, and the message is waiting when the price gets there, read aloud by a synthetic voice if you like. Nothing is suggested; everything stays on your PC | Done |
+| Viewing log: if you say yes, how many times you switched to each ticker or came back to it, and when, next to a rule you wrote for yourself. Counts only, no judgement. The download keeps the log in memory and erases it on close; run from source it is kept for 30 days on your PC | Done |
 | Phone install | Planned |
 | The user's own rules and alerts to Telegram, with a "why I set this rule" note | Planned |
 | Multi-user SaaS: per-user watchlists, rules and alerts | Planned |
@@ -108,17 +108,17 @@ By default the server only listens on `127.0.0.1`, so it is reachable from your 
 ## Download the Windows demo
 
 A ready-to-run Windows build of the demo. No Python and no installer; it only shows the
-**simulated** market (fictional tickers, invented prices), never real data.
+**simulated** market (fictional tickers, invented prices), never real data. What changed: [CHANGELOG](CHANGELOG.md).
 
-1. Download `Rulemark-0.2.0-win-x64.zip` from the [Releases](../../releases) page.
+1. Download `Rulemark-0.3.0-win-x64.zip` from the [Releases](../../releases) page.
 2. Right-click the zip, choose **Extract All**, and open the extracted folder. Do not run it from inside the zip.
 3. Double-click **`Rulemark.exe`**. A window opens in a few seconds.
 4. **Windows SmartScreen warning ("Windows protected your PC"):** the app is not
    code-signed (certificates cost money; this is a free open-source demo), so Windows warns
    about every new unsigned program. Click **More info**, then **Run anyway**. You can check
-   that your download is the published one first: `Get-FileHash .\Rulemark-0.2.0-win-x64.zip`
+   that your download is the published one first: `Get-FileHash .\Rulemark-0.3.0-win-x64.zip`
    in PowerShell must match the line in `SHA256SUMS.txt` on the release page.
-5. To remove it: delete the folder, and `%LOCALAPPDATA%\Rulemark` (log file, window cache and, from the next release, your saved levels, messages, rules and the answer about the viewing log).
+5. To remove it: delete the folder, and `%LOCALAPPDATA%\Rulemark` (log file, window cache, your saved levels, messages, rules and the answer about the viewing log).
 
 Needs Windows 10 or 11 (64-bit) and the Microsoft Edge WebView2 Runtime, which is already
 part of Windows 11 and most Windows 10 PCs. If it is missing, Rulemark says so and links to

@@ -207,7 +207,7 @@ def test_start_removes_viewed_tickers_that_older_versions_logged(own_log_folder)
 
 def test_version_is_single_sourced():
     import rulemark
-    assert rulemark.__version__ == "0.2.0"
+    assert rulemark.__version__ == "0.3.0"
     assert rulemark.__version__ in desktop.window_title()
     assert "synthetic" in desktop.window_title().lower()
 
