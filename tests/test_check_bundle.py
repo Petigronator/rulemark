@@ -55,7 +55,7 @@ def test_env_files_fail(good, name):
     assert problems and any(name in p for p in problems)
 
 
-@pytest.mark.parametrize("name", ["rulemark.sqlite", "cache.db", "prices.csv", "x.parquet"])
+@pytest.mark.parametrize("name", ["rulemark.sqlite", "viewing-log.sqlite", "cache.db", "prices.csv", "x.parquet"])
 def test_data_files_fail(good, name):
     (good / "_internal" / name).write_bytes(b"data")
     assert check_bundle.scan(good)
