@@ -267,3 +267,28 @@ def test_the_real_screen_query_returns_sane_numbers():
     area, scale = desktop.query_work_area()
     left, top, right, bottom = area
     assert right - left >= 640 and bottom - top >= 480 and 1.0 <= scale <= 5.0
+
+
+# ---------- the viewing log: kept from source, never in the download ----------
+
+def test_the_download_keeps_the_viewing_log_in_memory_only(own_log_folder, monkeypatch):
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    assert desktop.viewing_log_file() is None
+
+
+def test_run_from_source_the_viewing_log_is_a_file_next_to_the_levels(own_log_folder):
+    assert desktop.viewing_log_file() == own_log_folder.parent / "viewing-log.sqlite"
+
+
+@pytest.mark.parametrize("with_file,edition", [(False, "public"), (True, "personal")])
+def test_the_window_shows_the_right_edition(tmp_path, with_file, edition):
+    log_file = tmp_path / "viewing-log.sqlite" if with_file else None
+    running = desktop.start_server(desktop.build_demo_app(tmp_path / "rulemark.sqlite", log_file))
+    try:
+        httpx.put(running.url + "/api/log/recording", json={"on": True})
+        httpx.post(running.url + "/api/log/check", json={"symbol": "EMBR", "kind": "select"})
+        assert httpx.get(running.url + "/api/log").json()["edition"] == edition
+    finally:
+        desktop.stop_server(running)
+    found = [f.name for f in tmp_path.iterdir() if b"EMBR" in f.read_bytes()]
+    assert found == (["viewing-log.sqlite"] if with_file else [])

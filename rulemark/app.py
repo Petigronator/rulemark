@@ -20,6 +20,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from rulemark.config import Settings, get_settings
 from rulemark.demo import DEMO_INDEX, DEMO_NAMES, DemoProvider
 from rulemark.hub import Hub
+from rulemark.kept_notes import KeptNotes
 from rulemark.providers.base import MarketDataProvider
 from rulemark.refcard import build_card
 from rulemark.refdata import RefDataUnavailable, RefIndex
@@ -27,6 +28,8 @@ from rulemark.rules import RuleBook
 from rulemark.rules_api import rules_router, speech_router
 from rulemark.speech import Speaker
 from rulemark.users import CurrentUser
+from rulemark.viewing_log import ViewingLog
+from rulemark.viewing_log_api import viewing_log_router
 
 STATIC_DIR = Path(__file__).parent / "static"
 log = logging.getLogger("rulemark.app")
@@ -91,6 +94,7 @@ def create_app(
     flush_interval: float = 0.05,
     rules: RuleBook | None = None,
     speaker: Speaker | None = None,
+    viewing_log: ViewingLog | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     is_demo = provider is None if demo is None else demo
@@ -99,6 +103,7 @@ def create_app(
             seed=settings.demo_seed, speed=settings.demo_speed, warmup_minutes=45
         )
     rules = rules or RuleBook()  # no file given: kept in memory only
+    viewing_log = viewing_log or ViewingLog(KeptNotes())
     hub = Hub(
         provider, names or DEMO_NAMES, index, demo=is_demo,
         flush_interval=flush_interval,
@@ -115,6 +120,7 @@ def create_app(
         finally:
             await hub.stop()
             rules.close()
+            viewing_log.close()
             if speaker:
                 speaker.release()
 
@@ -154,6 +160,7 @@ def create_app(
 
     app.include_router(rules_router(rules, feed_or_404))
     app.include_router(speech_router(speaker))
+    app.include_router(viewing_log_router(viewing_log, feed_or_404))
 
     @app.websocket("/ws")
     async def ws_endpoint(ws: WebSocket, user: CurrentUser):

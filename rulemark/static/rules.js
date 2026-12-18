@@ -217,13 +217,6 @@ function readButtons(rule) {
   return [button];
 }
 
-function actionButton(label, onClick) {
-  const button = el("button", label, "btn");
-  button.type = "button";
-  button.addEventListener("click", onClick);
-  return button;
-}
-
 const marketTime = (seconds) => new Date(seconds * 1000).toISOString().slice(11, 16);
 
 // ---------- start, and changes from app.js ----------

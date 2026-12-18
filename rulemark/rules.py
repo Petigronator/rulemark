@@ -15,6 +15,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import NamedTuple
 
+from rulemark.storage import open_database
+
 MAX_RULES = 50
 MAX_NOTE = 500
 
@@ -50,22 +52,9 @@ class WaitingLevel(NamedTuple):
         return price <= self.level if self.direction == "down" else price >= self.level
 
 
-def sqlite_path(database_url: str) -> Path:
-    prefix = "sqlite:///"
-    if not database_url.startswith(prefix):
-        raise ValueError("DATABASE_URL must start with sqlite:/// in this version")
-    return Path(database_url.removeprefix(prefix))
-
-
 class RuleBook:
     def __init__(self, path: Path | str | None = None) -> None:
-        """Without a path everything is kept in memory and gone at the end."""
-        if path is not None:
-            Path(path).parent.mkdir(parents=True, exist_ok=True)
-        # Used only from the server's event loop, which may run in another thread (desktop).
-        self._db = sqlite3.connect(path or ":memory:", check_same_thread=False, isolation_level=None)
-        self._db.row_factory = sqlite3.Row
-        self._db.execute("PRAGMA secure_delete = ON")  # overwrite deleted messages with zeros
+        self._db = open_database(path)
         self._db.execute(_CREATE_TABLE)
         self._load_waiting()
 

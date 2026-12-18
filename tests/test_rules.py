@@ -11,7 +11,8 @@ from rulemark.app import create_app, this_pc_only
 from rulemark.config import Settings
 from rulemark.demo import DemoProvider
 from rulemark.providers.base import Tick
-from rulemark.rules import MAX_NOTE, MAX_RULES, RuleBook, RuleError, sqlite_path
+from rulemark.rules import MAX_NOTE, MAX_RULES, RuleBook, RuleError
+from rulemark.storage import sqlite_path
 from rulemark.users import User, get_current_user
 
 

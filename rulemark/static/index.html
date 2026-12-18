@@ -26,13 +26,14 @@
         <button type="submit" class="btn" data-i18n="lookup.button"></button>
       </form>
       <span class="conn" id="conn"><span class="dot"></span><span id="conn-text"></span></span>
+      <button type="button" id="log-toggle" class="btn" data-focus-key="log-toggle" data-i18n="log.title"></button>
       <button type="button" id="lang-toggle" class="btn"></button>
     </div>
   </header>
 
   <div class="demo-banner" role="status" data-i18n="banner.demo"></div>
 
-  <main>
+  <main id="main">
     <!-- Appears only when the price reached a level the user set. -->
     <section class="panel reached-panel" id="reached-panel" aria-labelledby="reached-title" hidden>
       <div class="panel-head"><h2 id="reached-title" data-i18n="rules.reached_title"></h2></div>
@@ -46,6 +47,18 @@
       </div>
       <div id="card-body" aria-live="polite"></div>
     </section>
+
+    <!-- The viewing log takes the place of the sections below while it is shown. -->
+    <section class="panel log-screen" id="log-screen" aria-labelledby="log-title" hidden>
+      <div class="panel-head">
+        <h2 id="log-title" tabindex="-1" data-i18n="log.title"></h2>
+        <button type="button" id="log-back" class="btn" data-i18n="log.back"></button>
+      </div>
+      <p class="muted" data-i18n="log.hint"></p>
+      <div id="log-body"></div>
+    </section>
+
+    <section class="panel log-question" id="log-question" hidden></section>
 
     <section class="panel watchlist" aria-labelledby="watch-title">
       <div class="panel-head">
@@ -135,6 +148,9 @@
   <script src="/card.js"></script>
   <script src="/voice.js"></script>
   <script src="/rules.js"></script>
+  <script src="/returns.js"></script>
+  <script src="/log.js"></script>
+  <script src="/log_view.js"></script>
   <script src="/connection.js"></script>
   <script src="/app.js"></script>
 </body>
