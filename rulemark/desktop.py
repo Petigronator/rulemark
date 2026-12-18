@@ -78,6 +78,7 @@ def setup_logging() -> Path:
     """
     logfile = _local_appdata() / "logs" / "desktop.log"
     logfile.parent.mkdir(parents=True, exist_ok=True)
+    _remove_request_lines(logfile)
     stream = open(logfile, "a", encoding="utf-8", buffering=1)  # noqa: SIM115 - lives as long as the process
     if sys.stdout is None:
         sys.stdout = stream
@@ -90,6 +91,19 @@ def setup_logging() -> Path:
     root.addHandler(handler)
     root.setLevel(logging.INFO)
     return logfile
+
+
+def _remove_request_lines(logfile: Path) -> None:
+    """Delete the page requests that versions up to 0.2.0 logged: they name the tickers viewed.
+
+    The file is changed as bytes, so every other line stays exactly as it was.
+    """
+    if not logfile.exists():
+        return
+    lines = logfile.read_bytes().splitlines(keepends=True)
+    kept = [line for line in lines if b" uvicorn.access: " not in line]
+    if len(kept) < len(lines):
+        logfile.write_bytes(b"".join(kept))
 
 
 def _reset_logging_for_tests() -> None:
@@ -152,7 +166,9 @@ def start_server(app, timeout: float = START_TIMEOUT) -> RunningServer:
     sock.bind(("127.0.0.1", 0))
     port = sock.getsockname()[1]
     # An app object (not an "module:app" string) means PyInstaller needs no hidden imports.
-    config = uvicorn.Config(app, loop="asyncio", http="h11", ws="websockets-sansio", log_config=None)
+    # access_log=False: a logged request would tell which ticker was viewed, and when.
+    config = uvicorn.Config(app, loop="asyncio", http="h11", ws="websockets-sansio",
+                            log_config=None, access_log=False)
     server = uvicorn.Server(config)
     thread = threading.Thread(
         target=_run_quietly, args=(server, sock), name="rulemark-server", daemon=True

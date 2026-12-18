@@ -8,6 +8,7 @@ import logging
 import subprocess
 import sys
 import time
+import urllib.request
 import uuid
 
 import httpx
@@ -166,6 +167,42 @@ def test_windowed_build_has_no_stdout_and_logging_still_works(tmp_path, monkeypa
         assert sys.stdout is not None and sys.stderr is not None
     finally:
         desktop._reset_logging_for_tests()
+
+
+# ---------- the log file never says which tickers were viewed ----------
+
+@pytest.fixture
+def own_log_folder(tmp_path, monkeypatch):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    yield tmp_path / "Rulemark" / "logs"
+    desktop._reset_logging_for_tests()
+
+
+def test_opening_a_chart_leaves_no_ticker_in_the_log_file(own_log_folder):
+    logfile = desktop.setup_logging()
+    running = desktop.start_server(desktop.build_demo_app())
+    try:
+        # not httpx: it logs its own requests, and would put the ticker in the file itself
+        with urllib.request.urlopen(running.url + "/api/symbols/BLTX/history") as response:
+            assert response.status == 200
+    finally:
+        desktop.stop_server(running)
+    text = logfile.read_text(encoding="utf-8")
+    assert "server listening" in text  # the log itself still works
+    assert "BLTX" not in text
+
+
+def test_start_removes_viewed_tickers_that_older_versions_logged(own_log_folder):
+    kept_before = "2026-12-15 10:00:00,000 INFO rulemark.desktop: Rulemark desktop 0.2.0 starting\n"
+    viewed = ('2026-12-15 10:00:05,000 INFO uvicorn.access: 127.0.0.1:5000 - '
+              '"GET /api/symbols/BLTX/history HTTP/1.1" 200\n')
+    kept_after = "2026-12-15 10:01:00,000 WARNING rulemark.desktop: server did not stop within 5 s\n"
+    own_log_folder.mkdir(parents=True)
+    (own_log_folder / "desktop.log").write_text(kept_before + viewed + kept_after, encoding="utf-8")
+
+    logfile = desktop.setup_logging()
+
+    assert logfile.read_text(encoding="utf-8") == kept_before + kept_after
 
 
 def test_version_is_single_sourced():
