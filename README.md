@@ -17,6 +17,12 @@ made with a clear head and regretted less.
 > calculation shown, the same for every user, for example *"volatility is 2.3x its 30-day
 > average"* or *"price has reached the level you set in your own rule"*.
 
+![The demo: live watchlist, candle chart and risk metrics with their calculations](docs/screenshots/watchlist.png)
+
+![The viewing log: how many times you switched to each ticker, when, and your own rule next to it](docs/screenshots/viewing-log.png)
+
+*Simulated market: fictional tickers, invented prices.*
+
 ## Why it exists
 
 Rulemark started as a 2024 university project: a desktop calculator for a stock's standard
